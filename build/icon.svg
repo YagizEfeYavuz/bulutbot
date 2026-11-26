@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Koyu Siber Arka Plan -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0f1d" />
+      <stop offset="50%" stop-color="#050811" />
+      <stop offset="100%" stop-color="#020408" />
+    </linearGradient>
+
+    <!-- Bulut Gövde Gradyanı -->
+    <linearGradient id="cloudGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#7dd3fc" />
+      <stop offset="35%" stop-color="#38bdf8" />
+      <stop offset="70%" stop-color="#0284c7" />
+      <stop offset="100%" stop-color="#0369a1" />
+    </linearGradient>
+
+    <!-- Bulut İç Vurgu Gradyanı -->
+    <linearGradient id="cloudInnerGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.6" />
+      <stop offset="60%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Anten Küresi Gradyanı -->
+    <linearGradient id="orbGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#67e8f9" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+
+    <!-- Göz Gradyanı -->
+    <linearGradient id="eyeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0c1322" />
+      <stop offset="100%" stop-color="#030712" />
+    </linearGradient>
+
+    <!-- Yanak Gradyanı -->
+    <linearGradient id="blushGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0.1" />
+    </linearGradient>
+
+    <!-- Yumuşak Parlama -->
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="18" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+
+    <!-- İnce Parlama -->
+    <filter id="subtleGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Dış Squircle Kasa Çerçevesi -->
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#bgGrad)" stroke="#1e293b" stroke-width="4" />
+
+  <!-- Siber Yörünge Halka Efekti -->
+  <circle cx="256" cy="275" r="185" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-dasharray="8 14" opacity="0.25" />
+  <circle cx="256" cy="275" r="205" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 20" opacity="0.15" />
+
+  <!-- Yüzen Veri Kıvılcımları (Cyber Stars) -->
+  <path d="M 105 155 Q 110 165 110 175 Q 110 165 115 155 Q 110 145 110 135 Q 110 145 105 155 Z" fill="#38bdf8" opacity="0.8" filter="url(#subtleGlow)" />
+  <path d="M 405 160 Q 410 168 410 176 Q 410 168 414 160 Q 410 152 410 144 Q 410 152 405 160 Z" fill="#38bdf8" opacity="0.7" filter="url(#subtleGlow)" />
+  <circle cx="120" cy="385" r="3.5" fill="#7dd3fc" opacity="0.6" />
+  <circle cx="395" cy="370" r="4.5" fill="#38bdf8" opacity="0.6" />
+
+  <!-- Anten Direği ve Sinyal Küresi -->
+  <line x1="256" y1="185" x2="256" y2="135" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" opacity="0.9" />
+  <circle cx="256" cy="125" r="14" fill="url(#orbGrad)" filter="url(#subtleGlow)" stroke="#e0f2fe" stroke-width="2.5" />
+  <!-- Anten Sinyal Dalgaları -->
+  <path d="M 232 115 A 30 30 0 0 1 280 115" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+  <path d="M 220 102 A 45 45 0 0 1 292 102" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" opacity="0.35" />
+
+  <!-- Bulutun Parlayan Gölgesi -->
+  <g filter="url(#softGlow)" opacity="0.65">
+    <!-- Bulut Dış Hatları -->
+    <path d="M 160 355
+             C 120 355 92 325 92 285
+             C 92 250 118 222 152 220
+             C 160 220 168 222 176 226
+             C 188 185 224 158 268 158
+             C 314 158 352 188 362 232
+             C 370 228 380 225 390 225
+             C 424 225 450 252 450 285
+             C 450 325 422 355 382 355
+             Z" fill="#0284c7" />
+  </g>
+
+  <!-- Ana Bulut Gövdesi -->
+  <path d="M 160 355
+           C 120 355 92 325 92 285
+           C 92 250 118 222 152 220
+           C 160 220 168 222 176 226
+           C 188 185 224 158 268 158
+           C 314 158 352 188 362 232
+           C 370 228 380 225 390 225
+           C 424 225 450 252 450 285
+           C 450 325 422 355 382 355
+           Z" fill="url(#cloudGrad)" stroke="#e0f2fe" stroke-width="4.5" />
+
+  <!-- Bulut Üst Işıltı Yansıması -->
+  <path d="M 165 235
+           C 180 195 220 170 268 170
+           C 310 170 345 195 355 235
+           C 335 220 295 210 260 210
+           C 220 210 185 220 165 235 Z" fill="url(#cloudInnerGlow)" opacity="0.7" />
+
+  <!-- Yanak Allıkları (Glow Blush) -->
+  <ellipse cx="195" cy="305" rx="18" ry="10" fill="url(#blushGrad)" />
+  <ellipse cx="317" cy="305" rx="18" ry="10" fill="url(#blushGrad)" />
+
+  <!-- Sol Göz: Dost Canlısı, Büyük ve Parlak -->
+  <g>
+    <rect x="202" y="260" width="18" height="30" rx="9" fill="url(#eyeGrad)" />
+    <!-- Göz Işıltı Noktası -->
+    <circle cx="208" cy="268" r="4" fill="#ffffff" />
+    <circle cx="213" cy="279" r="2" fill="#38bdf8" />
+  </g>
+
+  <!-- Sağ Göz: Dost Canlısı, Büyük ve Parlak -->
+  <g>
+    <rect x="292" y="260" width="18" height="30" rx="9" fill="url(#eyeGrad)" />
+    <!-- Göz Işıltı Noktası -->
+    <circle cx="298" cy="268" r="4" fill="#ffffff" />
+    <circle cx="303" cy="279" r="2" fill="#38bdf8" />
+  </g>
+
+  <!-- Sevimli Gülümseme (Smile Arc) -->
+  <path d="M 244 290 Q 256 304 268 290" fill="none" stroke="#082f49" stroke-width="4" stroke-linecap="round" />
+
+  <!-- Alt Taban Mini Siber Yansıma Çizgisi -->
+  <path d="M 200 375 L 312 375" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" opacity="0.3" />
+</svg>
