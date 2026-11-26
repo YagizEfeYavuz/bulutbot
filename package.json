@@ -1,0 +1,50 @@
+{
+  "name": "bulutbot",
+  "productName": "BulutBot",
+  "description": "BulutBot - Otonom Çoklu Ajan Komuta Merkezi",
+  "author": "Yağız Efe Yavuz",
+  "homepage": "https://bulutbot.local",
+  "private": true,
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "build:all": "npm run build && electron-builder --win --linux",
+    "build:win": "npm run build && electron-builder --win",
+    "build:linux": "npm run build && electron-builder --linux",
+    "dist": "npm run build && electron-builder",
+    "electron": "electron44 electron/main.cjs",
+    "start": "NODE_ENV=production electron44 electron/main.cjs",
+    "test": "vitest run",
+    "test:e2e": "vitest run tests/e2e",
+    "test:tier1": "vitest run tests/e2e/tier1_features",
+    "test:tier2": "vitest run tests/e2e/tier2_boundaries",
+    "test:tier3": "vitest run tests/e2e/tier3_interactions",
+    "test:tier4": "vitest run tests/e2e/tier4_real_world"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.24.0",
+    "lucide-react": "^1.16.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.0",
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron-builder": "^25.1.8",
+    "jsdom": "^26.0.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.1.0",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@layer base {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.25);
+  }
+}
+
+@keyframes characterFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes characterBlink {
+  0%, 90%, 100% {
+    transform: scaleY(1);
+  }
+  93%, 97% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* Sade & Pürüzsüz Karaktere Bürünme Geçişi */
+@keyframes characterMorphIn {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.6;
+    filter: blur(3px);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+.animate-float {
+  animation: characterFloat 3.5s ease-in-out infinite;
+}
+
+.animate-blink {
+  transform-origin: center;
+  animation: characterBlink 4.5s infinite;
+}
+
+.animate-morph {
+  transform-origin: center;
+  animation: characterMorphIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
