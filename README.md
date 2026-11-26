@@ -12,10 +12,10 @@
 
 ## Downloads
 
-Pre-built desktop packages are available on the [Releases](https://github.com/YagizEfe-Yavuz/bulutbot/releases) page:
+Pre-built desktop packages are available on the [Releases](https://github.com/YagizEfe-dev/bulutbot/releases) page:
 
-- **Windows (x64):** `BulutBot_Kurulum_1.0.0.exe` ([Windows Release](https://github.com/YagizEfe-Yavuz/bulutbot/releases/tag/windows))
-- **Linux (x64):** `bulutbot_1.0.0_amd64.deb` & `BulutBot-1.0.0.AppImage` ([Linux Release](https://github.com/YagizEfe-Yavuz/bulutbot/releases/tag/linux))
+- **Windows (x64):** `BulutBot_Kurulum_1.0.0.exe` ([Windows Release](https://github.com/YagizEfe-dev/bulutbot/releases/tag/windows))
+- **Linux (x64):** `bulutbot_1.0.0_amd64.deb` & `BulutBot-1.0.0.AppImage` ([Linux Release](https://github.com/YagizEfe-dev/bulutbot/releases/tag/linux))
 
 ```bash
 # Debian / Ubuntu
