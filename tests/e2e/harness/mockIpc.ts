@@ -33,7 +33,6 @@ export class MockIpcEnvironment {
     uptimeHours: '4.5'
   };
   private commandHandlers: Map<string | RegExp, (cmd: string, cwd?: string) => any> = new Map();
-  private virtualFiles: Map<string, string> = new Map();
   private windowState = {
     isMinimized: false,
     isMaximized: false,
@@ -57,10 +56,6 @@ export class MockIpcEnvironment {
 
   public setSystemInfo(info: Partial<SystemInfoMock>) {
     Object.assign(this.systemInfo, info);
-  }
-
-  public setVirtualFile(filePath: string, content: string) {
-    this.virtualFiles.set(filePath, content);
   }
 
   public onCommand(matcher: string | RegExp, handler: (cmd: string, cwd?: string) => any) {
@@ -87,7 +82,6 @@ export class MockIpcEnvironment {
   public reset() {
     this.calls = [];
     this.commandHandlers.clear();
-    this.virtualFiles.clear();
     this.windowState = { isMinimized: false, isMaximized: false, isClosed: false };
     this.locale = 'tr-TR';
     this.platform = 'linux';
@@ -150,32 +144,19 @@ export class MockIpcEnvironment {
           stderr: '',
           cwd: cwd || '/home/testuser'
         };
-      },
-      readFile: async (filePath: string) => {
-        this.calls.push({ method: 'readFile', args: [filePath], timestamp: Date.now() });
-        if (this.virtualFiles.has(filePath)) {
-          const content = this.virtualFiles.get(filePath)!;
-          return { success: true, content, data: content };
-        }
-        return { success: false, error: `ENOENT: no such file or directory, open '${filePath}'` };
-      },
-      writeFile: async (filePath: string, content: string) => {
-        this.calls.push({ method: 'writeFile', args: [filePath, content], timestamp: Date.now() });
-        this.virtualFiles.set(filePath, content);
-        return { success: true };
       }
     };
   }
 
   public attach(win: any = (typeof window !== 'undefined' ? window : globalThis)) {
     if (win) {
-      win.farebotAPI = this.createBridge();
+      win.bulutbotAPI = this.createBridge();
     }
   }
 
   public detach(win: any = (typeof window !== 'undefined' ? window : globalThis)) {
     if (win) {
-      delete win.farebotAPI;
+      delete win.bulutbotAPI;
     }
   }
 }

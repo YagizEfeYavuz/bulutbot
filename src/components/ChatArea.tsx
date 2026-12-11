@@ -1,11 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Conversation, Message, Bot, ToolCall, SystemAccessMode, ThemeMode, AttachedImage } from '../types';
+import { Conversation, Message, Bot, ToolCall, SystemAccessMode, ThemeMode, AttachedImage, EffortLevel, AgyUsageGroup } from '../types';
 import { AvatarRenderer } from './AvatarRenderer';
+import { useAttachments, useSpeechDictation } from './chat/hooks';
+import { ToolCallList } from './chat/ToolCallList';
+import { AnimatedBotMessage, CodeBlockRenderer, TextRenderer, parseMarkdownBlocks } from './chat/MessageContent';
 import { EmbeddedBrowser } from './EmbeddedBrowser';
 import { SystemService } from '../services/systemService';
 import { ApiService } from '../services/apiService';
+import { UsageService } from '../services/usageService';
 import { OrchestratorService } from '../services/orchestratorService';
-import { safeJsonParse } from '../store/useFareStore';
+import { SpeechService } from '../services/speechService';
+import { safeJsonParse } from '../store/useBulutStore';
 import { useTranslation } from '../i18n/I18nContext';
 import {
   Send,
@@ -24,6 +29,8 @@ import {
   Zap,
   Mic,
   MicOff,
+  Volume2,
+  VolumeX,
   Trash2,
   Paperclip,
   Image as ImageIcon,
@@ -37,7 +44,10 @@ import {
   Cpu,
   Server,
   AlertTriangle,
-  RotateCcw
+  RotateCcw,
+  FolderOpen,
+  Square,
+  Crown
 } from 'lucide-react';
 
 interface ChatAreaProps {
@@ -50,140 +60,17 @@ interface ChatAreaProps {
   systemAccessMode?: SystemAccessMode;
   onUpdateSystemAccessMode?: (mode: SystemAccessMode) => void;
   onSendMessage: (text: string, images?: AttachedImage[]) => void;
+  onStopGeneration?: () => void;
   onClearMessages?: (conversationId?: string) => void;
   onResolveTool: (messageId: string, toolId: string, approved: boolean) => void;
   onOpenNewBotModal: () => void;
   onEditBot?: (bot: Bot) => void;
   onUpdateBotModel?: (botId: string, modelId: string) => void;
+  onUpdateBotEffort?: (botId: string, effort: EffortLevel) => void;
+  onUpdateWorkspacePath?: (conversationId: string, workspacePath: string) => void;
+  onUpdateGroupManager?: (conversationId: string, managerBotId?: string) => void;
   onOpenMailbox?: () => void;
   onSelectConversation?: (id: string) => void;
-}
-
-interface ContentBlock {
-  type: 'code' | 'text';
-  language?: string;
-  content: string;
-}
-
-function parseMarkdownBlocks(raw: string): ContentBlock[] {
-  const blocks: ContentBlock[] = [];
-  const codeBlockRegex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = codeBlockRegex.exec(raw)) !== null) {
-    if (match.index > lastIndex) {
-      blocks.push({
-        type: 'text',
-        content: raw.slice(lastIndex, match.index)
-      });
-    }
-    blocks.push({
-      type: 'code',
-      language: match[1]?.trim() || 'kod',
-      content: match[2]?.replace(/\n$/, '') || ''
-    });
-    lastIndex = match.index + match[0].length;
-  }
-
-  if (lastIndex < raw.length) {
-    blocks.push({
-      type: 'text',
-      content: raw.slice(lastIndex)
-    });
-  }
-
-  return blocks.length > 0 ? blocks : [{ type: 'text', content: raw }];
-}
-
-const CodeBlockRenderer: React.FC<{ code: string; language?: string }> = ({ code, language }) => {
-  const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  return (
-    <div className="my-2.5 rounded-xl overflow-hidden border border-white/[0.08] bg-[#090a0e] text-neutral-200 shadow-md">
-      <div className="flex items-center justify-between px-3 py-1.5 bg-black/40 border-b border-white/[0.06] text-[10px] font-mono text-neutral-400">
-        <span className="uppercase font-semibold tracking-wider text-blue-400">{language || t('chat.code')}</span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="flex items-center gap-1 px-2 py-0.5 rounded hover:bg-white/10 transition-colors text-neutral-300 hover:text-white cursor-pointer"
-        >
-          {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-          <span>{copied ? t('chat.copiedCode') : t('chat.copyCode')}</span>
-        </button>
-      </div>
-      <pre className="p-3.5 overflow-x-auto text-xs font-mono leading-relaxed select-text text-neutral-100">
-        <code>{code}</code>
-      </pre>
-    </div>
-  );
-};
-
-const TextRenderer: React.FC<{ text: string }> = ({ text }) => {
-  const lines = text.split('\n');
-
-  return (
-    <div className="space-y-1.5 select-text">
-      {lines.map((line, idx) => {
-        // Liste elemanı kontrolü
-        if (line.startsWith('- ') || line.startsWith('* ')) {
-          return (
-            <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="text-blue-500 font-bold mt-0.5">•</span>
-              <span>{renderInlineText(line.slice(2))}</span>
-            </div>
-          );
-        }
-        // Boş satır
-        if (!line.trim()) {
-          return <div key={idx} className="h-1.5" />;
-        }
-        // Başlık
-        if (line.startsWith('### ')) {
-          return (
-            <h4 key={idx} className="font-bold text-sm text-blue-400 mt-2 mb-1">
-              {renderInlineText(line.slice(4))}
-            </h4>
-          );
-        }
-        if (line.startsWith('## ') || line.startsWith('# ')) {
-          return (
-            <h3 key={idx} className="font-bold text-base text-white mt-2 mb-1">
-              {renderInlineText(line.replace(/^#+\s/, ''))}
-            </h3>
-          );
-        }
-
-        return <p key={idx}>{renderInlineText(line)}</p>;
-      })}
-    </div>
-  );
-};
-
-function renderInlineText(line: string) {
-  // Basit inline kod ve kalın metin ayrıştırma
-  const parts = line.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
-
-  return parts.map((part, i) => {
-    if (part.startsWith('`') && part.endsWith('`')) {
-      return (
-        <code key={i} className="px-1.5 py-0.5 rounded bg-black/30 text-blue-300 font-mono text-[11px] border border-white/[0.06]">
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    if (part.startsWith('**') && part.endsWith('**')) {
-      return <strong key={i} className="font-bold text-white">{part.slice(2, -2)}</strong>;
-    }
-    return part;
-  });
 }
 
 export const ChatArea: React.FC<ChatAreaProps> = ({
@@ -196,11 +83,15 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   systemAccessMode = 'permission_required',
   onUpdateSystemAccessMode,
   onSendMessage,
+  onStopGeneration,
   onClearMessages,
   onResolveTool,
   onOpenNewBotModal,
   onEditBot,
   onUpdateBotModel,
+  onUpdateBotEffort,
+  onUpdateWorkspacePath,
+  onUpdateGroupManager,
   onOpenMailbox,
   onSelectConversation
 }) => {
@@ -208,152 +99,35 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   const [input, setInput] = useState('');
   const [isChatSearchOpen, setIsChatSearchOpen] = useState(false);
   const [chatSearchQuery, setChatSearchQuery] = useState('');
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+
+  const handleToggleSpeak = (msgId: string, text: string) => {
+    if (speakingMsgId === msgId) {
+      SpeechService.stopSpeaking();
+      setSpeakingMsgId(null);
+      return;
+    }
+    setSpeakingMsgId(msgId);
+    SpeechService.speak(text, language === 'en' ? 'en' : 'tr', () => {
+      setSpeakingMsgId((prev) => (prev === msgId ? null : prev));
+    });
+  };
   const [showMentions, setShowMentions] = useState(false);
   const [showModelPicker, setShowModelPicker] = useState(false);
+  const [agyQuotaGroups, setAgyQuotaGroups] = useState<AgyUsageGroup[]>(() => UsageService.getAgyLiveQuota());
   const [showAccessPicker, setShowAccessPicker] = useState(false);
   const [showBotPicker, setShowBotPicker] = useState(false);
+  const [showManagerPicker, setShowManagerPicker] = useState(false);
+  const [selectedPickerBotId, setSelectedPickerBotId] = useState<string | null>(null);
   const [showBrowser, setShowBrowser] = useState(false);
   const [browserQuery, setBrowserQuery] = useState('');
   const [modelSearch, setModelSearch] = useState('');
   const [liveModels, setLiveModels] = useState<{ id: string; label: string; desc?: string }[]>([]);
   const [isFetchingModels, setIsFetchingModels] = useState(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
-  const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
   const [showSysInfo, setShowSysInfo] = useState(false);
   const [sysData, setSysData] = useState<any>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [isListening, setIsListening] = useState(false);
-  const recognitionRef = useRef<any>(null);
-  const [attachedImages, setAttachedImages] = useState<AttachedImage[]>([]);
-  const [attachedDocs, setAttachedDocs] = useState<{ id: string; name: string; content: string; size: number }[]>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const docInputRef = useRef<HTMLInputElement>(null);
-
-  const handleDocFiles = (files: FileList | File[]) => {
-    Array.from(files).forEach((file) => {
-      if (file.size > 2 * 1024 * 1024) {
-        showToast(`${file.name} çok büyük (maksimum 2 MB).`);
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const text = e.target?.result as string;
-        if (typeof text === 'string') {
-          setAttachedDocs((prev) => [
-            ...prev,
-            {
-              id: 'doc-' + Date.now() + '-' + Math.random().toString(36).substring(7),
-              name: file.name,
-              content: text,
-              size: file.size
-            }
-          ]);
-        }
-      };
-      reader.readAsText(file);
-    });
-  };
-
-  const removeDoc = (id: string) => {
-    setAttachedDocs((prev) => prev.filter((d) => d.id !== id));
-  };
-
-  const handleImageFiles = (files: FileList | File[]) => {
-    Array.from(files).forEach((file) => {
-      if (!file.type.startsWith('image/')) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const result = e.target?.result as string;
-        if (result) {
-          const base64Data = result.split(',')[1];
-          setAttachedImages((prev) => [
-            ...prev,
-            {
-              id: 'img-' + Date.now() + '-' + Math.random().toString(36).substring(7),
-              url: result,
-              mimeType: file.type,
-              base64Data,
-              name: file.name
-            }
-          ]);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-  };
-
-  const removeImage = (id: string) => {
-    setAttachedImages((prev) => prev.filter((img) => img.id !== id));
-  };
-
-  const toggleSpeechRecognition = () => {
-    if (isListening) {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {}
-      }
-      setIsListening(false);
-      return;
-    }
-
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-      showToast(t('chat.voiceNotSupported') || 'Ses tanıma desteklenmiyor.');
-      return;
-    }
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.lang = language === 'tr' ? 'tr-TR' : 'en-US';
-      recognition.continuous = false;
-      recognition.interimResults = false;
-
-      recognition.onstart = () => {
-        setIsListening(true);
-        showToast(t('chat.voiceListening') || 'Dinleniyor... Konuşun');
-      };
-
-      recognition.onresult = (event: any) => {
-        const transcript = event.results[0]?.[0]?.transcript;
-        if (transcript) {
-          setInput((prev) => (prev ? `${prev.trim()} ${transcript}` : transcript));
-        }
-      };
-
-      recognition.onerror = (event: any) => {
-        console.warn('Speech recognition error:', event.error);
-        setIsListening(false);
-        if (event.error !== 'no-speech') {
-          showToast(t('chat.voiceError') || 'Ses tanıma hatası.');
-        }
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch (err) {
-      console.error('Speech recognition start error:', err);
-      setIsListening(false);
-      showToast(t('chat.voiceNotSupported') || 'Mikrofon başlatılamadı.');
-    }
-  };
-
-  useEffect(() => {
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {}
-      }
-    };
-  }, []);
-
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
@@ -361,10 +135,24 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     }, 2500);
   };
 
+  const {
+    attachedImages, setAttachedImages, attachedDocs, setAttachedDocs,
+    handleDocFiles, removeDoc, handleImageFiles, removeImage
+  } = useAttachments(showToast);
+  const { isListening, toggleSpeechRecognition } = useSpeechDictation({
+    language,
+    t,
+    onNotify: showToast,
+    onTranscript: (transcript) => setInput((prev) => (prev ? `${prev.trim()} ${transcript}` : transcript))
+  });
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
+
+
   const fetchSysInfo = async () => {
     try {
-      if (typeof window !== 'undefined' && window.farebotAPI?.getSystemInfo) {
-        const info = await window.farebotAPI.getSystemInfo();
+      if (typeof window !== 'undefined' && window.bulutbotAPI?.getSystemInfo) {
+        const info = await window.bulutbotAPI.getSystemInfo();
         setSysData(info);
       } else {
         const info = await SystemService.getSystemInfo();
@@ -393,45 +181,53 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     return `${osName}${rel}`.trim();
   };
 
-  const toggleToolExpand = (toolId: string) => {
-    setExpandedTools((prev) => ({ ...prev, [toolId]: !prev[toolId] }));
-  };
-
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const modelPickerRef = useRef<HTMLDivElement>(null);
   const accessPickerRef = useRef<HTMLDivElement>(null);
   const botPickerRef = useRef<HTMLDivElement>(null);
+  const managerPickerRef = useRef<HTMLDivElement>(null);
 
   const isLight = themeMode === 'light';
   const activeBot = bots.find((b) => conversation?.participantBotIds.includes(b.id)) || bots[0];
+  const groupBots = conversation?.isGroup
+    ? bots.filter((b) => conversation.participantBotIds.includes(b.id))
+    : [];
+  const currentGroupManager = conversation?.managerBotId
+    ? (groupBots.find((b) => b.id === conversation.managerBotId) || bots.find((b) => b.id === conversation.managerBotId))
+    : undefined;
+  const pickerTargetBot = conversation?.isGroup && groupBots.length > 0
+    ? (groupBots.find((b) => b.id === selectedPickerBotId) || groupBots[0])
+    : activeBot;
 
   // Canlı Model Listesi Çekme
   const fetchLiveModels = async () => {
     setIsFetchingModels(true);
     try {
-      const keys = safeJsonParse<any[]>(localStorage.getItem('farebot_api_keys'), []);
-      const geminiKey = keys.find((k: any) => k.provider === 'gemini');
-      const openaiKey = keys.find((k: any) => k.provider === 'openai');
-
+      const keys = safeJsonParse<any[]>(localStorage.getItem('bulutbot_api_keys'), []);
+      const llmProviders = ['gemini', 'anthropic', 'openai', 'groq', 'openrouter', 'ollama', 'lmstudio'];
       let list: { id: string; label: string; desc?: string }[] = [];
 
-      if (geminiKey?.key) {
-        const gModels = await ApiService.fetchGeminiModels(geminiKey.key);
-        list = list.concat(gModels.map((m) => ({ id: m.id, label: m.id, desc: m.name })));
-      }
-
-      if (openaiKey?.key) {
-        const oModels = await ApiService.fetchOpenAIModels(openaiKey.key, openaiKey.endpoint);
-        list = list.concat(oModels.map((m) => ({ id: m.id, label: m.id, desc: m.description })));
-      }
-
-      const ollamaKey = keys.find((k: any) => k.provider === 'ollama');
-      if (ollamaKey) {
+      const hasAgyBot = pickerTargetBot?.backend === 'agy' || groupBots.some((b) => b.backend === 'agy');
+      if (hasAgyBot) {
         try {
-          const olModels = await ApiService.fetchOllamaModels(ollamaKey.endpoint);
-          list = list.concat(olModels.map((m) => ({ id: m.id, label: m.id, desc: m.description || 'Ollama Yerel' })));
-        } catch {}
+          const agyList = await ApiService.fetchAgyModels();
+          list = list.concat(agyList.map((m) => ({ id: m.id, label: m.name || m.id, desc: m.description || 'Antigravity CLI (agy)' })));
+        } catch {
+          // agy listesi alınamazsa devam et
+        }
+      }
+
+      for (const k of keys) {
+        if (!llmProviders.includes(k.provider)) continue;
+        const isLocal = k.provider === 'ollama' || k.provider === 'lmstudio';
+        if (!k.key && !isLocal) continue;
+        try {
+          const models = await ApiService.fetchProviderModels(k.provider, k.key || '', k.endpoint);
+          list = list.concat(models.map((m) => ({ id: m.id, label: m.id, desc: m.description || m.name })));
+        } catch {
+          // Tek bir sağlayıcı başarısız olursa diğerlerinden çekmeye devam et
+        }
       }
 
       if (list.length > 0) {
@@ -445,8 +241,18 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   };
 
   useEffect(() => {
-    if (showModelPicker && liveModels.length === 0) {
-      fetchLiveModels();
+    if (showModelPicker) {
+      if (liveModels.length === 0) {
+        fetchLiveModels();
+      }
+      ApiService.fetchAgyUsage()
+        .then((groups) => {
+          if (groups.length > 0) {
+            UsageService.setAgyLiveQuota(groups);
+            setAgyQuotaGroups(groups);
+          }
+        })
+        .catch(() => {});
     }
   }, [showModelPicker]);
 
@@ -482,12 +288,15 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       if (botPickerRef.current && !botPickerRef.current.contains(e.target as Node)) {
         setShowBotPicker(false);
       }
+      if (managerPickerRef.current && !managerPickerRef.current.contains(e.target as Node)) {
+        setShowManagerPicker(false);
+      }
     };
-    if (showModelPicker || showAccessPicker || showBotPicker) {
+    if (showModelPicker || showAccessPicker || showBotPicker || showManagerPicker) {
       document.addEventListener('mousedown', handleClickOutside);
       return () => document.removeEventListener('mousedown', handleClickOutside);
     }
-  }, [showModelPicker, showAccessPicker, showBotPicker]);
+  }, [showModelPicker, showAccessPicker, showBotPicker, showManagerPicker]);
 
   useEffect(() => {
     const handleGlobalShortcuts = (e: KeyboardEvent) => {
@@ -604,10 +413,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   };
 
   const handleModelSelect = (mId: string) => {
-    if (activeBot && onUpdateBotModel) {
-      onUpdateBotModel(activeBot.id, mId);
+    if (pickerTargetBot && onUpdateBotModel) {
+      onUpdateBotModel(pickerTargetBot.id, mId);
     }
-    setShowModelPicker(false);
+    if (!conversation?.isGroup || groupBots.length <= 1) {
+      setShowModelPicker(false);
+    }
   };
 
   const handleCopyMessage = (id: string, text: string) => {
@@ -652,7 +463,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           ? bots.filter((b) => conversation.participantBotIds.includes(b.id))
           : bots;
         const currentGoal = input.replace(/^\/plan\s*/i, '').trim() || 'Genel Proje Geliştirme ve Test Süreci';
-        const plan = OrchestratorService.decomposeTask(currentGoal, targetBots.length > 0 ? targetBots : bots);
+        const plan = OrchestratorService.decomposeTask(
+          currentGoal,
+          targetBots.length > 0 ? targetBots : bots,
+          language === 'en' ? 'en' : 'tr',
+          conversation?.managerBotId
+        );
         const planMd = OrchestratorService.formatPlanMarkdown(plan);
         onSendMessage(planMd);
         setInput('');
@@ -709,11 +525,98 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               : 'bg-[#09090c]/90 border-white/[0.06]'
           }`}
         >
-          {/* SOL: SOHBET TİPİ VEYA DURUM */}
+          {/* SOL: SOHBET TİPİ VE GRUP YÖNETİCİSİ SEÇİCİ */}
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-medium text-neutral-400">
               {conversation?.isGroup ? t('chat.groupRoom') : t('chat.directChannel')}
             </span>
+
+            {conversation?.isGroup && onUpdateGroupManager && (
+              <div className="relative" ref={managerPickerRef}>
+                <button
+                  type="button"
+                  onClick={() => setShowManagerPicker(!showManagerPicker)}
+                  title={t('group.managerLabel')}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] transition-all cursor-pointer ${
+                    isLight
+                      ? 'bg-amber-50 hover:bg-amber-100 border-amber-200 text-amber-800'
+                      : 'bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/25 text-amber-300'
+                  }`}
+                >
+                  <Crown className="w-3 h-3 text-amber-400 shrink-0" />
+                  <span className="font-medium truncate max-w-[130px]">
+                    {t('group.managerBadge')}: {currentGroupManager ? currentGroupManager.name : t('group.managerAuto')}
+                  </span>
+                  <ChevronDown className="w-3 h-3 opacity-70" />
+                </button>
+
+                {showManagerPicker && (
+                  <div
+                    className={`absolute left-0 top-full mt-2 w-60 border rounded-2xl shadow-2xl p-1.5 z-50 backdrop-blur-xl ${
+                      isLight
+                        ? 'bg-white border-neutral-200 text-neutral-900'
+                        : 'bg-[#111116] border-white/[0.1] text-white'
+                    }`}
+                  >
+                    <div className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider px-2 py-1">
+                      {t('group.managerLabel')}
+                    </div>
+                    <div className="space-y-0.5 max-h-56 overflow-y-auto">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateGroupManager(conversation.id, undefined);
+                          setShowManagerPicker(false);
+                        }}
+                        className={`w-full text-left px-2.5 py-2 rounded-xl text-xs transition-all cursor-pointer flex items-center justify-between ${
+                          !conversation.managerBotId
+                            ? 'bg-blue-600 text-white font-semibold'
+                            : isLight
+                            ? 'hover:bg-neutral-100 text-neutral-700'
+                            : 'hover:bg-white/[0.06] text-neutral-300'
+                        }`}
+                      >
+                        <span>{t('group.managerAuto')}</span>
+                        {!conversation.managerBotId && <Check className="w-3.5 h-3.5" />}
+                      </button>
+
+                      {(groupBots.length > 0 ? groupBots : bots).map((b) => {
+                        const isSelected = conversation.managerBotId === b.id;
+                        return (
+                          <button
+                            key={b.id}
+                            type="button"
+                            onClick={() => {
+                              onUpdateGroupManager(conversation.id, b.id);
+                              setShowManagerPicker(false);
+                            }}
+                            className={`w-full text-left p-2 rounded-xl flex items-center gap-2 transition-all text-xs cursor-pointer ${
+                              isSelected
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold'
+                                : isLight
+                                ? 'hover:bg-neutral-100 text-neutral-700'
+                                : 'hover:bg-white/[0.06] text-neutral-300'
+                            }`}
+                          >
+                            <AvatarRenderer
+                              shape={b.avatarShape}
+                              color={b.avatarColor}
+                              expression={b.avatarExpression}
+                              size="xs"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate">{b.name}</div>
+                              <div className="text-[10px] opacity-70 truncate">{b.role}</div>
+                            </div>
+                            {isSelected && <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* ORTA: BOT BİLGİ HAPI & HIZLI GEÇİŞ */}
@@ -800,92 +703,32 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
           {/* SAĞ: SİSTEM MONİTÖRÜ & DIŞA AKTAR & GÖMÜLÜ TARAYICI */}
           <div className="flex items-center gap-1.5">
-            {/* SİSTEM & DONANIM DURUMU (FareBot Özel) */}
-            <div className="relative">
+            {/* PROJE KLASÖRÜ SEÇİCİ (Tekli ve Grup Sohbetleri) */}
+            {conversation && (
               <button
                 type="button"
-                onClick={() => {
-                  fetchSysInfo();
-                  setShowSysInfo(!showSysInfo);
+                onClick={async () => {
+                  const bridge = (window as any).bulutbotAPI;
+                  if (bridge?.selectDirectory) {
+                    const res = await bridge.selectDirectory();
+                    if (res?.success && res.path && onUpdateWorkspacePath) {
+                      onUpdateWorkspacePath(conversation.id, res.path);
+                    }
+                  }
                 }}
-                title={t('chat.sysInfoTitle')}
-                className={`p-2 rounded-xl border transition-all cursor-pointer ${
-                  showSysInfo
-                    ? 'bg-blue-600/30 border-blue-500/60 text-blue-300'
-                    : isLight
+                title={conversation.workspacePath || 'Proje klasörü seç'}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] transition-all cursor-pointer shrink-0 ${
+                  isLight
                     ? 'bg-neutral-100 hover:bg-neutral-200 border-neutral-200 text-neutral-700'
-                    : 'bg-[#141419] hover:bg-[#1c1c24] border-white/[0.08] text-neutral-400 hover:text-white'
+                    : 'bg-[#141419] hover:bg-[#1c1c24] border-white/[0.08] text-neutral-300 hover:text-white'
                 }`}
               >
-                <Activity className="w-3.5 h-3.5" />
+                <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
+                <span className="max-w-[140px] truncate font-medium">
+                  {conversation.workspacePath ? conversation.workspacePath.split(/[/\\]/).pop() : 'Proje Klasörü'}
+                </span>
               </button>
-
-              {showSysInfo && (
-                <div
-                  className={`absolute right-0 top-full mt-2 w-72 border rounded-2xl shadow-2xl p-4 z-50 backdrop-blur-xl ${
-                    isLight
-                      ? 'bg-white border-neutral-200 text-neutral-900'
-                      : 'bg-[#111116] border-white/[0.1] text-white'
-                  }`}
-                >
-                  <div className="flex items-center justify-between pb-2 mb-3 border-b border-white/[0.06]">
-                    <div className="flex items-center gap-2">
-                      <Cpu className="w-4 h-4 text-blue-400" />
-                      <span className="text-xs font-bold tracking-tight">{t('chat.sysInfoHeading')}</span>
-                    </div>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono">
-                      {formatPlatformBadge(sysData)}
-                    </span>
-                  </div>
-
-                  {sysData ? (
-                    <div className="space-y-2 text-xs">
-                      <div className="flex justify-between items-center text-neutral-400">
-                        <span>{t('chat.ram')}</span>
-                        <span className="text-neutral-200 font-mono">
-                          {Math.round(((sysData.totalMemMb - sysData.freeMemMb) / 1024) * 10) / 10} GB /{' '}
-                          {Math.round((sysData.totalMemMb / 1024) * 10) / 10} GB
-                        </span>
-                      </div>
-                      <div className="w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
-                        <div
-                          className="bg-blue-500 h-full rounded-full transition-all duration-500"
-                          style={{
-                            width: `${Math.min(
-                              100,
-                              Math.round(((sysData.totalMemMb - sysData.freeMemMb) / sysData.totalMemMb) * 100)
-                            )}%`
-                          }}
-                        />
-                      </div>
-
-                      <div className="flex justify-between items-center text-neutral-400 pt-1">
-                        <span>{t('chat.core')}</span>
-                        <span className="text-neutral-200 font-mono text-[11px] truncate max-w-[140px]">
-                          {sysData.release}
-                        </span>
-                      </div>
-
-                      <div className="flex justify-between items-center text-neutral-400">
-                        <span>{t('chat.userMachine')}</span>
-                        <span className="text-neutral-200 font-mono text-[11px]">
-                          {sysData.username}@{sysData.hostname}
-                        </span>
-                      </div>
-
-                      <div className="flex justify-between items-center text-neutral-400">
-                        <span>{t('chat.uptime')}</span>
-                        <span className="text-neutral-200 font-mono text-[11px]">{sysData.uptimeHours} {t('chat.hours')}</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-center py-3 text-xs text-neutral-400 animate-pulse">
-                      {t('chat.fetchingSysInfo')}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            )}
 
             {/* SOHBET İÇİ ARAMA */}
             {isChatSearchOpen ? (
@@ -988,49 +831,6 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             </button>
           </div>
         </header>
-
-        {/* GRUP SOHBETİ BOT HAPLARI (GROUP PARTICIPANT BOT PILLS) */}
-        {conversation?.isGroup && (
-          <div
-            className={`flex items-center gap-2 overflow-x-auto py-2 px-6 border-b shrink-0 transition-colors ${
-              isLight
-                ? 'bg-neutral-50 border-neutral-200/80 text-neutral-700'
-                : 'bg-[#0c0c10] border-white/[0.04] text-neutral-300'
-            }`}
-          >
-            <span className="text-[10px] uppercase font-bold tracking-wider text-neutral-400 shrink-0 mr-1 flex items-center gap-1">
-              <Users className="w-3 h-3 text-purple-400" />
-              {t('chat.groupBots')}:
-            </span>
-            {conversation.participantBotIds.map((bId) => {
-              const b = bots.find((x) => x.id === bId);
-              if (!b) return null;
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => insertMention(b.name)}
-                  title={`@${b.name} - ${b.role}`}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border transition-all cursor-pointer shrink-0 shadow-xs ${
-                    isLight
-                      ? 'bg-white hover:bg-neutral-100 border-neutral-200 text-neutral-800 hover:border-neutral-300'
-                      : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-neutral-200 hover:text-white'
-                  }`}
-                >
-                  <AvatarRenderer
-                    shape={b.avatarShape}
-                    color={b.avatarColor}
-                    expression={b.avatarExpression}
-                    size="xs"
-                    animate={false}
-                  />
-                  <span className="font-semibold text-[11px]">{b.name}</span>
-                  <span className="text-[10px] text-neutral-400 font-mono">@{b.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
 
         {/* SOHBET AKIŞI */}
         <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
@@ -1157,16 +957,47 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                     </div>
                   )}
 
-                  {blocks.map((b, bIdx) =>
-                    b.type === 'code' ? (
-                      <CodeBlockRenderer key={bIdx} code={b.content} language={b.language} />
-                    ) : (
-                      <TextRenderer key={bIdx} text={b.content} />
+                  {isUser ? (
+                    blocks.map((b, bIdx) =>
+                      b.type === 'code' ? (
+                        <CodeBlockRenderer key={bIdx} code={b.content} language={b.language} />
+                      ) : (
+                        <TextRenderer key={bIdx} text={b.content} />
+                      )
                     )
+                  ) : (
+                    <AnimatedBotMessage
+                      content={cleanContent}
+                      timestamp={msg.timestamp}
+                      isStreaming={msg.isStreaming}
+                      renderContent={(partial) =>
+                        parseMarkdownBlocks(partial).map((b, bIdx) =>
+                          b.type === 'code' ? (
+                            <CodeBlockRenderer key={bIdx} code={b.content} language={b.language} />
+                          ) : (
+                            <TextRenderer key={bIdx} text={b.content} />
+                          )
+                        )
+                      }
+                    />
                   )}
 
-                  {/* Kopyalama Düğmesi (Hover ile görünür) */}
-                  <div className="absolute right-2 bottom-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                  {/* Kopyalama ve Sesli Okuma Düğmeleri (Hover ile görünür) */}
+                  <div className="absolute right-2 bottom-1.5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
+                    {SpeechService.isTtsSupported() && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSpeak(msg.id, cleanContent)}
+                        className="p-1 rounded hover:bg-black/20 dark:hover:bg-white/10 text-neutral-400 hover:text-white text-[10px] flex items-center gap-1 cursor-pointer"
+                        title={speakingMsgId === msg.id ? t('chat.stopSpeaking') : t('chat.speakMessage')}
+                      >
+                        {speakingMsgId === msg.id ? (
+                          <VolumeX className="w-3 h-3 text-blue-400" />
+                        ) : (
+                          <Volume2 className="w-3 h-3" />
+                        )}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleCopyMessage(msg.id, cleanContent)}
@@ -1183,192 +1014,13 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 </div>
 
                 {/* Gelişmiş Araç & Terminal Yürütme Kartları */}
-                {msg.toolCalls && msg.toolCalls.length > 0 && (
-                  <div className="mt-2.5 space-y-2 w-full">
-                    {msg.toolCalls.map((tool) => {
-                      const isExpanded = !!expandedTools[tool.id];
-                      const cmdText =
-                        tool.name === 'run_command'
-                          ? tool.params?.command || 'terminal'
-                          : tool.name;
-                      const isPending = tool.status === 'pending';
-                      const isRunning = tool.status === 'running';
-                      const isFailed = tool.status === 'failed' || (tool.exitCode !== undefined && tool.exitCode !== 0);
-                      const isCompleted = tool.status === 'completed' && !isFailed;
-                      const isRejected = tool.status === 'rejected';
-
-                      return (
-                        <div
-                          key={tool.id}
-                          className={`text-left w-full rounded-2xl border transition-all ${
-                            isRunning
-                              ? isLight
-                                ? 'bg-blue-50 border-blue-400 shadow-sm'
-                                : 'bg-blue-950/20 border-blue-500/40 shadow-sm'
-                              : isFailed
-                              ? isLight
-                                ? 'bg-rose-50/70 border-rose-300'
-                                : 'bg-rose-950/20 border-rose-500/30'
-                              : isPending
-                              ? isLight
-                                ? 'bg-amber-50/70 border-amber-300'
-                                : 'bg-amber-950/20 border-amber-500/30'
-                              : isCompleted
-                              ? isLight
-                                ? 'bg-emerald-50/50 border-emerald-300'
-                                : 'bg-emerald-950/15 border-emerald-500/20'
-                              : isLight
-                              ? 'bg-neutral-100 border-neutral-200'
-                              : 'bg-white/[0.02] border-white/[0.06]'
-                          } p-3`}
-                        >
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <div className="flex items-center gap-2 min-w-0 flex-1">
-                              {isRunning ? (
-                                <RefreshCw className="w-3.5 h-3.5 text-blue-400 animate-spin shrink-0" />
-                              ) : isFailed ? (
-                                <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                              ) : isCompleted ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                              ) : (
-                                <Terminal className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => toggleToolExpand(tool.id)}
-                                className="flex items-center gap-1.5 text-xs font-mono font-medium truncate text-left cursor-pointer hover:underline"
-                              >
-                                <span className="truncate max-w-sm font-semibold">{cmdText}</span>
-                                <ChevronRight
-                                  className={`w-3.5 h-3.5 text-neutral-400 transition-transform duration-200 shrink-0 ${
-                                    isExpanded ? 'rotate-90' : ''
-                                  }`}
-                                />
-                              </button>
-                            </div>
-
-                            {/* Durum Rozeti ve Eylemler */}
-                            <div className="flex items-center gap-2 shrink-0">
-                              {isPending && (
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[10px] px-2 py-0.5 rounded-md font-sans font-medium bg-amber-500/20 text-amber-400">
-                                    {t('chat.toolPending')}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => onResolveTool(msg.id, tool.id, true)}
-                                    className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-sans font-medium flex items-center gap-1 shadow-sm cursor-pointer transition-colors"
-                                  >
-                                    <Check className="w-3 h-3" />
-                                    <span>{t('chat.toolConfirm')}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => onResolveTool(msg.id, tool.id, false)}
-                                    className="px-2 py-1 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 rounded-lg text-xs font-sans font-medium flex items-center gap-1 cursor-pointer transition-colors"
-                                  >
-                                    <X className="w-3 h-3" />
-                                    <span>{t('chat.toolReject')}</span>
-                                  </button>
-                                </div>
-                              )}
-
-                              {isRunning && (
-                                <span className="text-[10px] px-2 py-0.5 rounded-md font-sans font-medium bg-blue-500/20 text-blue-300 flex items-center gap-1 animate-pulse">
-                                  <RefreshCw className="w-2.5 h-2.5 animate-spin" />
-                                  {t('chat.toolRunning')}
-                                </span>
-                              )}
-
-                              {isCompleted && (
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[10px] px-2 py-0.5 rounded-md font-sans font-medium bg-emerald-500/20 text-emerald-400">
-                                    {t('chat.toolExecuted')}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleToolExpand(tool.id)}
-                                    className="text-[10px] text-neutral-400 hover:text-white cursor-pointer px-1 py-0.5 rounded hover:bg-white/[0.06]"
-                                  >
-                                    {isExpanded ? t('common.close') : t('chat.code')}
-                                  </button>
-                                </div>
-                              )}
-
-                              {isFailed && (
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[10px] px-2 py-0.5 rounded-md font-sans font-medium bg-rose-500/20 text-rose-400">
-                                    {t('chat.toolFailed')}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => onResolveTool(msg.id, tool.id, true)}
-                                    className="px-2 py-0.5 bg-rose-600 hover:bg-rose-500 text-white rounded text-[10px] font-sans font-medium flex items-center gap-1 cursor-pointer transition-colors"
-                                  >
-                                    <RotateCcw className="w-2.5 h-2.5" />
-                                    <span>{t('chat.toolRetry')}</span>
-                                  </button>
-                                </div>
-                              )}
-
-                              {isRejected && (
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[10px] px-2 py-0.5 rounded-md font-sans font-medium bg-neutral-500/20 text-neutral-400">
-                                    {t('chat.toolRejected')}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => onResolveTool(msg.id, tool.id, true)}
-                                    className="text-[10px] text-blue-400 hover:underline cursor-pointer"
-                                  >
-                                    {t('chat.toolRetry')}
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Tıklayınca Açılan Terminal Çıktı Çekmecesi (Stdout / Stderr Drawer) */}
-                          {isExpanded && (
-                            <div className="mt-2.5 pt-2 border-t border-white/[0.08] space-y-1.5">
-                              <div className="flex items-center justify-between text-[10px] text-neutral-400">
-                                <span className="font-mono text-neutral-300 truncate max-w-md">$ {cmdText}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const out = tool.stdout || tool.result || tool.stderr || '';
-                                    navigator.clipboard.writeText(out);
-                                    showToast(t('chat.outputCopied'));
-                                  }}
-                                  className="flex items-center gap-1 text-[10px] text-blue-400 hover:text-blue-300 cursor-pointer"
-                                >
-                                  <Copy className="w-3 h-3" />
-                                  <span>{t('chat.copyOutput')}</span>
-                                </button>
-                              </div>
-
-                              <div className="p-3 rounded-xl bg-black/85 border border-white/[0.08] font-mono text-[11px] text-neutral-200 overflow-x-auto max-h-56 leading-relaxed select-text">
-                                {tool.stderr && (
-                                  <div className="text-rose-400 mb-1 whitespace-pre-wrap">
-                                    [STDERR]: {tool.stderr}
-                                  </div>
-                                )}
-                                <div className="text-emerald-300/90 whitespace-pre-wrap">
-                                  {tool.stdout || tool.result || t('chat.toolEmptyOutput')}
-                                </div>
-                                {tool.exitCode !== undefined && (
-                                  <div className="text-[10px] text-neutral-500 mt-2 pt-1 border-t border-white/[0.04]">
-                                    Exit Code: {tool.exitCode}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                <ToolCallList
+                  messageId={msg.id}
+                  toolCalls={msg.toolCalls}
+                  isLight={isLight}
+                  onResolveTool={onResolveTool}
+                  onNotify={showToast}
+                />
               </div>
             );
           });
@@ -1383,6 +1035,17 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   ? t('chat.botThinking', { name: activeRespondingBotName })
                   : t('chat.preparingReply')}
               </span>
+              {onStopGeneration && (
+                <button
+                  type="button"
+                  onClick={onStopGeneration}
+                  className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/30 transition-colors cursor-pointer"
+                  title={t('chat.stopGeneration')}
+                >
+                  <Square className="w-2.5 h-2.5 fill-current" />
+                  <span>{t('chat.stopGeneration')}</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -1417,6 +1080,26 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   <span className="font-semibold block">{b.name}</span>
                   <span className="text-[10px] text-neutral-400">{b.role}</span>
                 </div>
+              </button>
+            ))}
+            <div className="text-[10px] uppercase font-bold text-neutral-500 px-2 pt-2 pb-1 border-t border-white/[0.06] mt-1">
+              Antigravity Pluginleri
+            </div>
+            {[
+              { tag: 'gmail', desc: 'Gmail e-postalarına bak / gönder' },
+              { tag: 'calendar', desc: 'Google Takvim etkinlikleri' },
+              { tag: 'drive', desc: 'Google Drive dosyaları' },
+              { tag: 'docs', desc: 'Google Docs belgeleri' },
+              { tag: 'sheets', desc: 'Google Sheets tabloları' },
+              { tag: 'slides', desc: 'Google Slides sunumları' }
+            ].map((p) => (
+              <button
+                key={p.tag}
+                onClick={() => insertMention(p.tag)}
+                className="w-full text-left px-2 py-1.5 hover:bg-purple-500/10 rounded-xl flex items-center justify-between text-xs cursor-pointer"
+              >
+                <span className="font-semibold text-purple-400">@{p.tag}</span>
+                <span className="text-[10px] text-neutral-400 truncate ml-2">{p.desc}</span>
               </button>
             ))}
           </div>
@@ -1530,25 +1213,100 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                         : 'text-neutral-300 hover:text-white hover:bg-white/[0.06]'
                     }`}
                   >
-                    <span>{formatModelName(activeBot?.modelId || 'gemini-3.8-flash')}</span>
+                    {conversation?.isGroup && groupBots.length > 1 && pickerTargetBot && (
+                      <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 font-semibold max-w-[100px] truncate">
+                        <Users className="w-2.5 h-2.5 shrink-0" />
+                        <span className="truncate">{pickerTargetBot.name}</span>
+                      </span>
+                    )}
+                    <span>{formatModelName(pickerTargetBot?.modelId || 'gemini-3.8-flash')}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-semibold uppercase">
+                      {pickerTargetBot?.effort || 'medium'}
+                    </span>
                     <ChevronDown className="w-3.5 h-3.5 text-neutral-400" />
                   </button>
 
                   {/* Model Seçim Menüsü */}
                   {showModelPicker && (
                     <div
-                      className={`absolute left-0 bottom-full mb-2 w-72 border rounded-2xl shadow-2xl p-2 z-50 backdrop-blur-xl ${
+                      className={`absolute left-0 bottom-full mb-2 ${
+                        conversation?.isGroup && groupBots.length > 1 ? 'w-80' : 'w-72'
+                      } border rounded-2xl shadow-2xl p-2 z-50 backdrop-blur-xl ${
                         isLight
                           ? 'bg-white border-neutral-200 text-neutral-800'
                           : 'bg-[#101015] border-white/[0.1] text-neutral-100'
                       }`}
                     >
+                      {/* Grup İçi Bot Seçici (Her Botun Model & Eforunu Ayrı Yönet) */}
+                      {conversation?.isGroup && groupBots.length > 1 && (
+                        <div className="px-1.5 pb-2 mb-1.5 border-b border-white/[0.06]">
+                          <div className="text-[10px] uppercase font-bold text-neutral-400 mb-1.5 flex items-center justify-between">
+                            <span className="flex items-center gap-1">
+                              <Users className="w-3 h-3 text-purple-400" />
+                              {t('chat.groupBots')} ({groupBots.length})
+                            </span>
+                            {pickerTargetBot && (
+                              <span className="text-purple-400 truncate max-w-[130px] normal-case">
+                                {pickerTargetBot.name}
+                              </span>
+                            )}
+                          </div>
+                          <div className="space-y-1 max-h-32 overflow-y-auto pr-0.5">
+                            {groupBots.map((gb) => {
+                              const isTarget = pickerTargetBot?.id === gb.id;
+                              return (
+                                <button
+                                  key={gb.id}
+                                  type="button"
+                                  onClick={() => setSelectedPickerBotId(gb.id)}
+                                  className={`w-full text-left px-2 py-1.5 rounded-xl flex items-center justify-between gap-2 text-[11px] transition-all cursor-pointer ${
+                                    isTarget
+                                      ? 'bg-purple-600/25 border border-purple-500/40 text-white font-semibold'
+                                      : isLight
+                                      ? 'bg-neutral-100 hover:bg-neutral-200 text-neutral-700'
+                                      : 'bg-white/[0.03] hover:bg-white/[0.07] text-neutral-300'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <AvatarRenderer
+                                      shape={gb.avatarShape}
+                                      color={gb.avatarColor}
+                                      expression={gb.avatarExpression}
+                                      size="xs"
+                                    />
+                                    <span className="truncate">{gb.name}</span>
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <span className="text-[10px] opacity-75 truncate max-w-[90px] font-mono">
+                                      {formatModelName(gb.modelId)}
+                                    </span>
+                                    <span className="text-[9px] px-1 py-0.5 rounded bg-emerald-500/15 text-emerald-400 uppercase font-bold">
+                                      {gb.effort || 'medium'}
+                                    </span>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
                       <div className="flex items-center justify-between px-2 py-1.5 border-b border-white/[0.06] mb-1.5">
                         <span className="text-[10px] uppercase font-bold text-neutral-400">
                           {t('chat.models', { count: displayModels.length })}
                         </span>
                         <button
-                          onClick={fetchLiveModels}
+                          onClick={() => {
+                            fetchLiveModels();
+                            ApiService.fetchAgyUsage()
+                              .then((groups) => {
+                                if (groups.length > 0) {
+                                  UsageService.setAgyLiveQuota(groups);
+                                  setAgyQuotaGroups(groups);
+                                }
+                              })
+                              .catch(() => {});
+                          }}
                           disabled={isFetchingModels}
                           className="text-[10px] text-blue-500 hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
@@ -1556,6 +1314,103 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                           <span>{t('chat.refreshModels')}</span>
                         </button>
                       </div>
+
+                      {/* Gerçek Agy Kota / Limit Göstergesi (agy /usage) */}
+                      {(() => {
+                        const budget = UsageService.getAgyBudgetStatus();
+                        return (
+                          <div className="px-1.5 pb-2 mb-1.5 border-b border-white/[0.06] space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-neutral-400">
+                                Agy Limit (Canlı)
+                              </span>
+                              {budget.economyLevel !== 'normal' ? (
+                                <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                  budget.economyLevel === 'critical'
+                                    ? 'bg-red-500/20 text-red-400'
+                                    : 'bg-amber-500/20 text-amber-400'
+                                }`}>
+                                  {budget.economyLevel === 'critical' ? 'Kritik Tasarruf' : 'Tasarruf Modu'}
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-semibold text-emerald-400">
+                                  %{budget.remainingPercent}
+                                </span>
+                              )}
+                            </div>
+
+                            {agyQuotaGroups.length > 0 ? (
+                              <div className="space-y-1">
+                                {agyQuotaGroups.map((g) => {
+                                  const fiveH = g.buckets.find((b) => b.window === '5h');
+                                  const weekly = g.buckets.find((b) => b.window === 'weekly');
+                                  const p5 = fiveH ? Math.round(fiveH.remaining_fraction * 100) : null;
+                                  const pw = weekly ? Math.round(weekly.remaining_fraction * 100) : null;
+                                  const minP = Math.min(p5 ?? 100, pw ?? 100);
+                                  return (
+                                    <div key={g.name} className="text-[10px]">
+                                      <div className="flex items-center justify-between text-neutral-300">
+                                        <span className="truncate font-medium">{g.name.replace(' Models', '').replace(' models', '')}</span>
+                                        <span className={`font-semibold ${minP <= 15 ? 'text-red-400' : minP <= 40 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                                          {p5 !== null ? `5s:%${p5}` : ''}{p5 !== null && pw !== null ? ' · ' : ''}{pw !== null ? `H:%${pw}` : ''}
+                                        </span>
+                                      </div>
+                                      <div className={`w-full h-1 rounded-full overflow-hidden mt-0.5 ${isLight ? 'bg-neutral-200' : 'bg-white/10'}`}>
+                                        <div
+                                          className={`h-full rounded-full ${minP <= 15 ? 'bg-red-500' : minP <= 40 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                                          style={{ width: `${minP}%` }}
+                                        />
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <div className="text-[10px] text-neutral-500">
+                                Kullanılan: {Math.round(budget.usedTokens / 1000)}K / {Math.round(budget.dailyLimit / 1000)}K token
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {/* Modele Göre Dinamik Efor / Thinking Seçici */}
+                      {(() => {
+                        const effortOpts = ApiService.getEffortOptionsForModel(
+                          pickerTargetBot?.modelId || '',
+                          pickerTargetBot?.backend
+                        );
+                        const gridCols = effortOpts.length === 2 ? 'grid-cols-2' : 'grid-cols-5';
+                        return (
+                          <div className="px-1.5 pb-2 mb-1.5 border-b border-white/[0.06]">
+                            <div className="text-[10px] uppercase font-bold text-neutral-400 mb-1">
+                              Efor / Düşünme Modu
+                            </div>
+                            <div className={`grid ${gridCols} gap-1`}>
+                              {effortOpts.map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => {
+                                    if (pickerTargetBot && onUpdateBotEffort) {
+                                      onUpdateBotEffort(pickerTargetBot.id, opt.id);
+                                    }
+                                  }}
+                                  className={`py-1 rounded-md text-[10px] font-bold uppercase transition-colors cursor-pointer ${
+                                    (pickerTargetBot?.effort || effortOpts[0].id) === opt.id
+                                      ? 'bg-emerald-600 text-white'
+                                      : isLight
+                                      ? 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+                                      : 'bg-white/[0.05] text-neutral-400 hover:text-white'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       <div className="relative mb-1.5">
                         <Search className="w-3 h-3 text-neutral-500 absolute left-2.5 top-2" />
@@ -1578,7 +1433,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                             key={m.id}
                             onClick={() => handleModelSelect(m.id)}
                             className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-all flex flex-col cursor-pointer ${
-                              activeBot?.modelId === m.id
+                              pickerTargetBot?.modelId === m.id
                                 ? 'bg-blue-600 text-white font-semibold'
                                 : 'hover:bg-neutral-100 dark:hover:bg-white/[0.05] text-neutral-400'
                             }`}
@@ -1730,15 +1585,27 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
                 </button>
 
-                {/* Gönder Butonu */}
-                <button
-                  type="button"
-                  onClick={handleSend}
-                  disabled={(!input.trim() && attachedImages.length === 0 && attachedDocs.length === 0) || isLoading}
-                  className="w-8 h-8 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-30 disabled:cursor-not-allowed text-white flex items-center justify-center transition-all shadow-md shadow-blue-600/30 cursor-pointer active:scale-95"
-                >
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                {/* Durdur / Gönder Butonu */}
+                {isLoading && onStopGeneration ? (
+                  <button
+                    type="button"
+                    onClick={onStopGeneration}
+                    title={t('chat.stopGeneration')}
+                    aria-label={t('chat.stopGeneration')}
+                    className="w-8 h-8 rounded-xl bg-red-600 hover:bg-red-500 text-white flex items-center justify-center transition-all shadow-md shadow-red-600/30 cursor-pointer active:scale-95"
+                  >
+                    <Square className="w-3.5 h-3.5 fill-current" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSend}
+                    disabled={(!input.trim() && attachedImages.length === 0 && attachedDocs.length === 0) || isLoading}
+                    className="w-8 h-8 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-30 disabled:cursor-not-allowed text-white flex items-center justify-center transition-all shadow-md shadow-blue-600/30 cursor-pointer active:scale-95"
+                  >
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             </div>
           </div>

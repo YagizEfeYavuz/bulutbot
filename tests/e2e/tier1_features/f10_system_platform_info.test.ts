@@ -29,19 +29,6 @@ describe('Feature 10 (Tier 1): Dynamic System Platform Info', () => {
     expect(info.release).toBe('10.0.22631');
   });
 
-  it('TC-F10-03: System prompt dynamic host injection uses real platform', () => {
-    const generateSystemPrompt = (osPlatform: string) => {
-      const shellName = osPlatform === 'win32' ? 'PowerShell' : 'Bash';
-      return `Sen Fare Bot asistanısın. Çalıştığın ana işletim sistemi: ${osPlatform} (${shellName}).`;
-    };
-
-    const linuxPrompt = generateSystemPrompt('linux');
-    expect(linuxPrompt).toContain('linux (Bash)');
-
-    const winPrompt = generateSystemPrompt('win32');
-    expect(winPrompt).toContain('win32 (PowerShell)');
-  });
-
   it('TC-F10-04: Memory statistics calculate accurate total and free RAM values', async () => {
     mockIpc.setSystemInfo({
       totalMemMb: 32768,

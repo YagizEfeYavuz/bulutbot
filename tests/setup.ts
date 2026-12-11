@@ -28,7 +28,7 @@ if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = vi.fn();
 }
 
-// Configure default OS locale to Turkish (FareBot default per R2)
+// Configure default OS locale to Turkish (BulutBot default per R2)
 if (typeof navigator !== 'undefined') {
   Object.defineProperty(navigator, 'language', {
     value: 'tr-TR',
@@ -61,7 +61,7 @@ beforeEach(() => {
       writable: true,
     });
   }
-  mockStorage.setItem('farebot_language', 'tr');
+  mockStorage.setItem('bulutbot_language', 'tr');
   mockIpc.reset();
   mockIpc.setLocale('tr-TR');
   mockIpc.attach(typeof window !== 'undefined' ? window : globalThis);

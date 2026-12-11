@@ -5,10 +5,18 @@
 ## Features
 
 - **Multi-Agent Orchestration:** Create and customize multiple AI agents/bots, configure avatars, and run coordinated group chats (`orchestratorService`).
-- **AI & Tool Integrations:** Built-in support for Gemini (`@google/generative-ai`), Model Context Protocol (`mcpService`), and Composio (`composioService`).
-- **Workspace Modules:** Embedded browser, internal mailbox, scheduled tasks, and persistent memory (`memoryService`).
-- **Command Security Guard:** Protected local terminal execution bridge in `electron/main.cjs` that blocks destructive shell patterns.
+- **Providers:** Gemini, OpenAI, Anthropic, Groq, OpenRouter, Nvidia NIM, Ollama / LM Studio (local), and the Antigravity CLI (`agy`). Multiple keys per provider with automatic failover.
+- **MCP client:** Connects to MCP servers over Streamable HTTP or stdio (`electron/mcpClient.cjs`). Tools are discovered from the server when you press *Verify*; only verified, enabled servers are offered to the bots (`[TOOL:MCP:name] {json}`). Desktop app only.
+- **Composio (optional):** Gmail / GitHub / Calendar actions through your own Composio API key. Errors from Composio are reported as errors.
+- **Workspace Modules:** Embedded browser, internal mailbox, scheduled tasks, persistent memory, local knowledge base (keyword matching, no embeddings), custom shell tools, usage tracking, backup/export.
+- **Command Security Guard:** A tripwire in the main process (`electron/commandGuard.cjs`) that refuses clearly destructive commands (recursive deletes of system/home dirs, disk formatting, pipe-to-shell, shutdown, ...). It is **not a sandbox**: by default every command needs your approval, and "full access" mode runs commands without asking, so use it deliberately. Scheduled tasks only run commands in full-access mode.
 - **Localization & Theming:** Multi-language support (`en` / `tr`) and light/dark theme switching.
+
+### Known limitations
+
+- API keys, chats and memories are stored in `localStorage` (unencrypted, ~5 MB limit).
+- The knowledge base is keyword based, not semantic.
+- Remote MCP servers using the legacy HTTP+SSE transport are not supported.
 
 ## Downloads
 

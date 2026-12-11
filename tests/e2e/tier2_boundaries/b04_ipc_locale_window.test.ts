@@ -32,35 +32,38 @@ describe('Feature 4 (Tier 2): IPC Locale & Window APIs Boundary Cases', () => {
 
   it('TC-B04-03: getLocale returns unrecognized or exotic locale string safely', async () => {
     mockIpc.setLocale('x-pseudo-LOCALE');
-    const loc = await window.farebotAPI.getLocale();
+    const loc = await window.bulutbotAPI.getLocale();
     expect(loc).toBe('x-pseudo-LOCALE');
   });
 
   it('TC-B04-04: High frequency rapid invocations (50 calls) resolve without deadlock', async () => {
     const promises: Promise<void>[] = [];
     for (let i = 0; i < 50; i++) {
-      promises.push(window.farebotAPI.windowMinimize());
+      promises.push(window.bulutbotAPI.windowMinimize());
     }
 
     await Promise.all(promises);
     expect(mockIpc.getCallCount('windowMinimize')).toBe(50);
   });
 
-  it('TC-B04-05: SystemService falls back to safe simulation when farebotAPI is absent', async () => {
-    const originalApi = window.farebotAPI;
+  it('TC-B04-05: SystemService reports failure (no fabricated data) when bulutbotAPI is absent', async () => {
+    const originalApi = window.bulutbotAPI;
     try {
-      delete (window as any).farebotAPI;
+      delete (window as any).bulutbotAPI;
       expect(SystemService.isAvailable()).toBe(false);
 
       const sysInfo = await SystemService.getSystemInfo();
-      expect(sysInfo.success).toBe(true);
-      expect(sysInfo.platform).toBe('linux');
+      expect(sysInfo.success).toBe(false);
+      expect(sysInfo.hostname).toBe('');
+      expect(sysInfo.totalMemMb).toBe(0);
 
       const cmdRes = await SystemService.execCommand('echo hello');
-      expect(cmdRes.success).toBe(true);
-      expect(cmdRes.stdout).toContain('Web Simülasyonu');
+      expect(cmdRes.success).toBe(false);
+      expect(cmdRes.code).not.toBe(0);
+      expect(cmdRes.stdout).toBe('');
+      expect(cmdRes.stderr).toContain('masaüstü');
     } finally {
-      window.farebotAPI = originalApi;
+      window.bulutbotAPI = originalApi;
     }
   });
 });

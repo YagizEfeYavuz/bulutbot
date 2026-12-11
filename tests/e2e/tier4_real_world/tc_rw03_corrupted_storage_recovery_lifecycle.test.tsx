@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, renderHook } from '@testing-library/react';
 import { ErrorBoundary } from '../../../src/components/ErrorBoundary';
-import { useFareStore, safeJsonParse } from '../../../src/store/useFareStore';
+import { useBulutStore, safeJsonParse } from '../../../src/store/useBulutStore';
 import { mockStorage } from '../harness/mockStorage';
 
 const ResilientChatView: React.FC<{ shouldCrash: boolean }> = ({ shouldCrash }) => {
-  const { bots, messages, themeMode } = useFareStore();
+  const { bots, messages, themeMode } = useBulutStore();
 
   if (shouldCrash) {
     throw new Error('ChatArea Renderer Crash Simulator');
@@ -41,12 +41,12 @@ const ResilientAppContainer: React.FC = () => {
 describe('Tier 4 Real-World Scenario 3: Corrupted Storage Recovery & Error Boundary Lifecycle', () => {
   it('TC-RW-03: Survives corrupted client storage and recovers cleanly from render crashes', () => {
     // 1. Inject corrupted payloads into multiple storage keys
-    mockStorage.setItem('farebot_bots', '{"syntax_error_unclosed: [');
-    mockStorage.setItem('farebot_messages', 'undefined');
-    mockStorage.setItem('farebot_theme_mode', 'light');
+    mockStorage.setItem('bulutbot_bots', '{"syntax_error_unclosed: [');
+    mockStorage.setItem('bulutbot_messages', 'undefined');
+    mockStorage.setItem('bulutbot_theme_mode', 'light');
 
     // 2. Safe store catches invalid JSON and initializes healthy default state
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
     expect(result.current.bots.length).toBeGreaterThanOrEqual(1);
     expect(result.current.themeMode).toBe('light');
 

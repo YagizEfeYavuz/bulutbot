@@ -7,7 +7,7 @@ import { SystemService } from '../../../src/services/systemService';
 const FramelessHeader: React.FC = () => {
   return (
     <div data-testid="frameless-header" className="flex items-center justify-between p-2">
-      <span className="font-semibold text-xs">FareBot Host</span>
+      <span className="font-semibold text-xs">BulutBot Host</span>
       <div className="flex gap-1" data-app-region="no-drag">
         <button
           data-testid="min-btn"
@@ -37,8 +37,8 @@ const FramelessHeader: React.FC = () => {
 
 describe('Feature 11 (Tier 2): Frameless Window Controls Boundary Cases', () => {
   it('TC-B11-01: Window controls do not crash when running in web browser without Electron bridge', async () => {
-    const origApi = window.farebotAPI;
-    delete (window as any).farebotAPI;
+    const origApi = window.bulutbotAPI;
+    delete (window as any).bulutbotAPI;
 
     render(<FramelessHeader />);
     const minBtn = screen.getByTestId('min-btn');
@@ -47,7 +47,7 @@ describe('Feature 11 (Tier 2): Frameless Window Controls Boundary Cases', () => 
       fireEvent.click(minBtn);
     }).not.toThrow();
 
-    window.farebotAPI = origApi;
+    window.bulutbotAPI = origApi;
   });
 
   it('TC-B11-02: Rapid double clicking on minimize or close does not produce unhandled rejection', async () => {

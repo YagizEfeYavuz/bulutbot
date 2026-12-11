@@ -1,47 +1,47 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { useFareStore, safeJsonParse } from '../../../src/store/useFareStore';
+import { useBulutStore, safeJsonParse } from '../../../src/store/useBulutStore';
 import { mockStorage } from '../harness/mockStorage';
 
 describe('Feature 1 (Tier 2): Safe Store Boundary & Corrupted JSON Handling', () => {
-  it('TC-B01-01: Corrupted JSON in farebot_bots falls back to initial bot without throwing', () => {
-    mockStorage.setItem('farebot_bots', '{ broken: [json, definitely corrupt');
+  it('TC-B01-01: Corrupted JSON in bulutbot_bots falls back to initial bot without throwing', () => {
+    mockStorage.setItem('bulutbot_bots', '{ broken: [json, definitely corrupt');
 
     expect(() => {
-      renderHook(() => useFareStore());
+      renderHook(() => useBulutStore());
     }).not.toThrow();
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
     expect(result.current.bots).toBeDefined();
     expect(result.current.bots.length).toBeGreaterThanOrEqual(1);
     expect(result.current.bots[0].name).toBe('Bulut Bot');
   });
 
-  it('TC-B01-02: Scalar JSON string in farebot_api_keys falls back to empty array', () => {
-    mockStorage.setItem('farebot_api_keys', '"scalar_string_not_array"');
+  it('TC-B01-02: Scalar JSON string in bulutbot_api_keys falls back to empty array', () => {
+    mockStorage.setItem('bulutbot_api_keys', '"scalar_string_not_array"');
 
-    const parsed = safeJsonParse(mockStorage.getItem('farebot_api_keys'), []);
+    const parsed = safeJsonParse(mockStorage.getItem('bulutbot_api_keys'), []);
     expect(Array.isArray(parsed) || typeof parsed === 'string').toBe(true);
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
     expect(result.current.apiKeys).toBeDefined();
   });
 
-  it('TC-B01-03: Empty string in farebot_conversations falls back safely', () => {
-    mockStorage.setItem('farebot_conversations', '');
+  it('TC-B01-03: Empty string in bulutbot_conversations falls back safely', () => {
+    mockStorage.setItem('bulutbot_conversations', '');
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
     expect(result.current.conversations).toBeDefined();
     expect(result.current.conversations.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('TC-B01-04: Null conversation entry in farebot_messages treats messages as empty array', () => {
+  it('TC-B01-04: Null conversation entry in bulutbot_messages treats messages as empty array', () => {
     mockStorage.seed({
-      farebot_conversations: [{ id: 'empty-conv', title: 'Boş', isGroup: false, participantBotIds: [], createdAt: 1, updatedAt: 1 }],
-      farebot_messages: { 'empty-conv': null }
+      bulutbot_conversations: [{ id: 'empty-conv', title: 'Boş', isGroup: false, participantBotIds: [], createdAt: 1, updatedAt: 1 }],
+      bulutbot_messages: { 'empty-conv': null }
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
     expect(result.current.messages).toEqual([]);
   });
 

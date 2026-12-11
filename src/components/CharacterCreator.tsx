@@ -118,7 +118,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
         isDark ? 'bg-[#090a10] text-neutral-100' : 'bg-[#fcfcfd] text-slate-900'
       }`}
     >
-      {/* 1. Sol Yüzen Menü (FareBot Konsol Dock) */}
+      {/* 1. Sol Yüzen Menü (BulutBot Konsol Dock) */}
       <div
         className={`absolute left-6 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-3 p-2 rounded-2xl transition-all duration-300 ${
           isDark

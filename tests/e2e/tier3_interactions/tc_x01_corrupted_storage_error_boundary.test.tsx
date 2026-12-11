@@ -2,11 +2,11 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, renderHook } from '@testing-library/react';
 import { ErrorBoundary } from '../../../src/components/ErrorBoundary';
-import { useFareStore } from '../../../src/store/useFareStore';
+import { useBulutStore } from '../../../src/store/useBulutStore';
 import { mockStorage } from '../harness/mockStorage';
 
 const StoreConsumer: React.FC = () => {
-  const { bots, activeConversationId } = useFareStore();
+  const { bots, activeConversationId } = useBulutStore();
   return (
     <div>
       <span data-testid="bot-count">{bots.length}</span>
@@ -18,9 +18,9 @@ const StoreConsumer: React.FC = () => {
 describe('Tier 3 Interaction TC-X01: F01 (Safe Store) + F02 (ErrorBoundary)', () => {
   it('TC-X01: Corrupted storage is safely intercepted by store without triggering ErrorBoundary', () => {
     // Deliberately corrupt multiple localStorage keys
-    mockStorage.setItem('farebot_bots', '{ [corrupted_json');
-    mockStorage.setItem('farebot_messages', 'undefined');
-    mockStorage.setItem('farebot_conversations', 'null');
+    mockStorage.setItem('bulutbot_bots', '{ [corrupted_json');
+    mockStorage.setItem('bulutbot_messages', 'undefined');
+    mockStorage.setItem('bulutbot_conversations', 'null');
 
     render(
       <ErrorBoundary>

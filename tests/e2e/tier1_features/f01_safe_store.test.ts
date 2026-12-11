@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { useFareStore } from '../../../src/store/useFareStore';
+import { useBulutStore } from '../../../src/store/useBulutStore';
 import { mockStorage } from '../harness/mockStorage';
 import { Bot, ApiKeyConfig, Conversation, Message } from '../../../src/types';
 
 describe('Feature 1 (Tier 1): Safe Store Initialization', () => {
   it('TC-F01-01: Cold boot with pristine storage initializes default state', () => {
     mockStorage.clear();
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     expect(result.current.bots).toBeDefined();
     expect(result.current.bots.length).toBeGreaterThanOrEqual(1);
@@ -42,8 +42,8 @@ describe('Feature 1 (Tier 1): Safe Store Initialization', () => {
       }
     ];
 
-    mockStorage.seed({ farebot_bots: customBots });
-    const { result } = renderHook(() => useFareStore());
+    mockStorage.seed({ bulutbot_bots: customBots });
+    const { result } = renderHook(() => useBulutStore());
 
     expect(result.current.bots.length).toBe(2);
     expect(result.current.bots[0].name).toBe('Analiz Botu');
@@ -61,8 +61,8 @@ describe('Feature 1 (Tier 1): Safe Store Initialization', () => {
       }
     ];
 
-    mockStorage.seed({ farebot_api_keys: customKeys });
-    const { result } = renderHook(() => useFareStore());
+    mockStorage.seed({ bulutbot_api_keys: customKeys });
+    const { result } = renderHook(() => useBulutStore());
 
     expect(result.current.apiKeys.length).toBe(1);
     expect(result.current.apiKeys[0].provider).toBe('gemini');
@@ -95,11 +95,11 @@ describe('Feature 1 (Tier 1): Safe Store Initialization', () => {
     };
 
     mockStorage.seed({
-      farebot_conversations: customConvs,
-      farebot_messages: customMessages
+      bulutbot_conversations: customConvs,
+      bulutbot_messages: customMessages
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
     expect(result.current.conversations.length).toBe(1);
     expect(result.current.conversations[0].title).toBe('Mimari Tartışma');
     expect(result.current.messages.length).toBe(1);
@@ -108,11 +108,11 @@ describe('Feature 1 (Tier 1): Safe Store Initialization', () => {
 
   it('TC-F01-05: Boot with custom theme and access mode reflects immediately', () => {
     mockStorage.seed({
-      farebot_theme_mode: 'light',
-      farebot_system_access_mode: 'full_access'
+      bulutbot_theme_mode: 'light',
+      bulutbot_system_access_mode: 'full_access'
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
     expect(result.current.themeMode).toBe('light');
     expect(result.current.systemAccessMode).toBe('full_access');
   });

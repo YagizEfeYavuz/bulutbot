@@ -9,6 +9,21 @@ export interface ArtifactCheckResult {
   details: string;
 }
 
+const MISSING = (p: string, why = 'File does not exist'): ArtifactCheckResult => ({
+  path: p, exists: false, sizeBytes: 0, validMagicBytes: false, details: why
+});
+
+function readHead(fullPath: string, bytes: number): Buffer {
+  const fd = fs.openSync(fullPath, 'r');
+  try {
+    const buf = Buffer.alloc(bytes);
+    fs.readSync(fd, buf, 0, bytes, 0);
+    return buf;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 export class PackagingVerifier {
   private projectRoot: string;
 
@@ -16,92 +31,88 @@ export class PackagingVerifier {
     this.projectRoot = projectRoot;
   }
 
-  public verifyNsisInstaller(relativePath = 'release/FareBot_Kurulum_1.0.0.exe'): ArtifactCheckResult {
-    const fullPath = path.resolve(this.projectRoot, relativePath);
-    if (!fs.existsSync(fullPath)) {
-      return { path: fullPath, exists: false, sizeBytes: 0, validMagicBytes: false, details: 'File does not exist' };
-    }
+  /** release/ içinde ada göre eşleşen EN YENİ dosyayı bulur (eski sürüm/ad kalıntılarına bakmaz). */
+  public findLatest(pattern: RegExp, dir = 'release'): string | null {
+    const abs = path.resolve(this.projectRoot, dir);
+    if (!fs.existsSync(abs)) return null;
+    const matches = fs
+      .readdirSync(abs)
+      .filter((f) => pattern.test(f) && fs.statSync(path.join(abs, f)).isFile())
+      .map((f) => ({ f, mtime: fs.statSync(path.join(abs, f)).mtimeMs }))
+      .sort((a, b) => b.mtime - a.mtime);
+    return matches.length ? path.join(dir, matches[0].f) : null;
+  }
+
+  private resolveTarget(relativePath: string | undefined, pattern: RegExp): string {
+    const rel = relativePath ?? this.findLatest(pattern) ?? path.join('release', '(no matching artifact)');
+    return path.resolve(this.projectRoot, rel);
+  }
+
+  public verifyNsisInstaller(relativePath?: string): ArtifactCheckResult {
+    const fullPath = this.resolveTarget(relativePath, /^BulutBot.*\.exe$/i);
+    if (!fs.existsSync(fullPath)) return MISSING(fullPath);
     const stat = fs.statSync(fullPath);
-    const fd = fs.openSync(fullPath, 'r');
-    const header = Buffer.alloc(1024);
-    fs.readSync(fd, header, 0, 1024, 0);
-    fs.closeSync(fd);
-
-    const isPE = header[0] === 0x4D && header[1] === 0x5A; // 'MZ'
-    const containsNullsoft = header.includes(Buffer.from('NullsoftInst')) || fs.readFileSync(fullPath).includes(Buffer.from('NullsoftInst'));
-
+    const header = readHead(fullPath, 2);
+    const isPE = header[0] === 0x4d && header[1] === 0x5a; // 'MZ'
+    const containsNullsoft = isPE && fs.readFileSync(fullPath).includes(Buffer.from('NullsoftInst'));
     return {
       path: fullPath,
       exists: true,
       sizeBytes: stat.size,
       validMagicBytes: isPE && containsNullsoft,
-      details: isPE ? `Valid PE Executable, Nullsoft NSIS signature ${containsNullsoft ? 'FOUND' : 'NOT FOUND'}, size: ${(stat.size / 1024 / 1024).toFixed(1)}MB` : 'Invalid PE header'
+      details: isPE
+        ? `Valid PE Executable, Nullsoft NSIS signature ${containsNullsoft ? 'FOUND' : 'NOT FOUND'}, size: ${(stat.size / 1024 / 1024).toFixed(1)}MB`
+        : 'Invalid PE header'
     };
   }
 
-  public verifyZipArchive(relativePath = 'release/FareBot-1.0.0-win.zip'): ArtifactCheckResult {
-    const fullPath = path.resolve(this.projectRoot, relativePath);
-    if (!fs.existsSync(fullPath)) {
-      return { path: fullPath, exists: false, sizeBytes: 0, validMagicBytes: false, details: 'File does not exist' };
-    }
+  public verifyMsi(relativePath?: string): ArtifactCheckResult {
+    const fullPath = this.resolveTarget(relativePath, /^BulutBot.*\.msi$/i);
+    if (!fs.existsSync(fullPath)) return MISSING(fullPath);
     const stat = fs.statSync(fullPath);
-    const fd = fs.openSync(fullPath, 'r');
-    const header = Buffer.alloc(4);
-    fs.readSync(fd, header, 0, 4, 0);
-    fs.closeSync(fd);
-
-    const isZip = header[0] === 0x50 && header[1] === 0x4B && header[2] === 0x03 && header[3] === 0x04;
-
+    const h = readHead(fullPath, 8);
+    // OLE2 / Compound File (MSI): D0 CF 11 E0 A1 B1 1A E1
+    const isOle = h.equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
     return {
-      path: fullPath,
-      exists: true,
-      sizeBytes: stat.size,
-      validMagicBytes: isZip,
+      path: fullPath, exists: true, sizeBytes: stat.size, validMagicBytes: isOle,
+      details: isOle ? `Valid MSI (OLE2), size: ${(stat.size / 1024 / 1024).toFixed(1)}MB` : 'Invalid MSI header'
+    };
+  }
+
+  public verifyZipArchive(relativePath?: string): ArtifactCheckResult {
+    const fullPath = this.resolveTarget(relativePath, /^BulutBot.*\.zip$/i);
+    if (!fs.existsSync(fullPath)) return MISSING(fullPath);
+    const stat = fs.statSync(fullPath);
+    const h = readHead(fullPath, 4);
+    const isZip = h[0] === 0x50 && h[1] === 0x4b && h[2] === 0x03 && h[3] === 0x04;
+    return {
+      path: fullPath, exists: true, sizeBytes: stat.size, validMagicBytes: isZip,
       details: isZip ? `Valid ZIP archive, size: ${(stat.size / 1024 / 1024).toFixed(1)}MB` : 'Invalid ZIP header'
     };
   }
 
-  public verifyAppImage(relativePath = 'release/FareBot-1.0.0.AppImage'): ArtifactCheckResult {
-    const fullPath = path.resolve(this.projectRoot, relativePath);
-    if (!fs.existsSync(fullPath)) {
-      return { path: fullPath, exists: false, sizeBytes: 0, validMagicBytes: false, details: 'File does not exist' };
-    }
+  public verifyAppImage(relativePath?: string): ArtifactCheckResult {
+    const fullPath = this.resolveTarget(relativePath, /^BulutBot.*\.AppImage$/i);
+    if (!fs.existsSync(fullPath)) return MISSING(fullPath);
     const stat = fs.statSync(fullPath);
-    const fd = fs.openSync(fullPath, 'r');
-    const header = Buffer.alloc(12);
-    fs.readSync(fd, header, 0, 12, 0);
-    fs.closeSync(fd);
-
-    const isElf = header[0] === 0x7F && header[1] === 0x45 && header[2] === 0x4C && header[3] === 0x46; // \x7fELF
-    const isAppImage = header[8] === 0x41 && header[9] === 0x49 && header[10] === 0x02; // AI\x02
-
+    const h = readHead(fullPath, 12);
+    const isElf = h[0] === 0x7f && h[1] === 0x45 && h[2] === 0x4c && h[3] === 0x46;
+    const isAppImage = h[8] === 0x41 && h[9] === 0x49 && h[10] === 0x02; // AI\x02
     return {
-      path: fullPath,
-      exists: true,
-      sizeBytes: stat.size,
-      validMagicBytes: isElf && isAppImage,
-      details: isElf && isAppImage ? `Valid Type 2 AppImage, size: ${(stat.size / 1024 / 1024).toFixed(1)}MB` : `ELF: ${isElf}, AppImage byte: ${isAppImage}`
+      path: fullPath, exists: true, sizeBytes: stat.size, validMagicBytes: isElf && isAppImage,
+      details: isElf && isAppImage
+        ? `Valid Type 2 AppImage, size: ${(stat.size / 1024 / 1024).toFixed(1)}MB`
+        : `ELF: ${isElf}, AppImage byte: ${isAppImage}`
     };
   }
 
-  public verifyDebPackage(relativePath = 'release/farebot_1.0.0_amd64.deb'): ArtifactCheckResult {
-    const fullPath = path.resolve(this.projectRoot, relativePath);
-    if (!fs.existsSync(fullPath)) {
-      return { path: fullPath, exists: false, sizeBytes: 0, validMagicBytes: false, details: 'File does not exist (may be built on demand)' };
-    }
+  public verifyDebPackage(relativePath?: string): ArtifactCheckResult {
+    const fullPath = this.resolveTarget(relativePath, /^bulutbot.*\.deb$/i);
+    if (!fs.existsSync(fullPath)) return MISSING(fullPath, 'File does not exist (may be built on demand)');
     const stat = fs.statSync(fullPath);
-    const fd = fs.openSync(fullPath, 'r');
-    const header = Buffer.alloc(8);
-    fs.readSync(fd, header, 0, 8, 0);
-    fs.closeSync(fd);
-
-    const isDeb = header.toString('ascii') === '!<arch>\n';
-
+    const isDeb = readHead(fullPath, 8).toString('ascii') === '!<arch>\n';
     return {
-      path: fullPath,
-      exists: true,
-      sizeBytes: stat.size,
-      validMagicBytes: isDeb,
+      path: fullPath, exists: true, sizeBytes: stat.size, validMagicBytes: isDeb,
       details: isDeb ? `Valid Debian ar archive, size: ${(stat.size / 1024 / 1024).toFixed(1)}MB` : 'Invalid ar/deb header'
     };
   }
@@ -118,6 +129,9 @@ export class PackagingVerifier {
       if (cfg.directories?.output !== 'release') errors.push(`Expected output directory 'release', got '${cfg.directories?.output}'`);
       if (!cfg.win?.target?.some((t: any) => t.target === 'nsis' || t === 'nsis')) errors.push('Missing nsis win target');
       if (!cfg.linux?.target?.some((t: any) => t.target === 'AppImage' || t === 'AppImage')) errors.push('Missing AppImage linux target');
+      const files: string[] = cfg.files || [];
+      if (!files.some((f) => f.startsWith('electron/'))) errors.push('electron/** is not packaged');
+      if (!files.some((f) => f.startsWith('dist/'))) errors.push('dist/** is not packaged');
     }
 
     if (!fs.existsSync(nsiPath)) {

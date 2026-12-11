@@ -1,8 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { ApiKeyConfig, ApiProvider, SystemAccessMode, ThemeMode } from '../types';
-import { McpService, McpServerConfig } from '../services/mcpService';
+import { ApiKeyConfig, ApiProvider, SystemAccessMode, ThemeMode, UpdateStatusPayload } from '../types';
+import { McpService, McpServerConfig, COMPOSIO_SERVER_ID } from '../services/mcpService';
 import { ComposioService, ComposioToolkit, AVAILABLE_COMPOSIO_TOOLKITS } from '../services/composioService';
+import { BackupService } from '../services/backupService';
+import { KnowledgeService, KnowledgeDocument } from '../services/knowledgeService';
+import { CustomToolService, CustomTool } from '../services/customToolService';
+import { UsageService } from '../services/usageService';
 import { useTranslation } from '../i18n/I18nContext';
+import { McpServersSection } from './settings/McpServersSection';
 import {
   X,
   Key,
@@ -25,7 +30,10 @@ import {
   FileText,
   RefreshCw,
   ExternalLink,
-  Globe
+  Globe,
+  Download,
+  Upload,
+  RotateCcw
 } from 'lucide-react';
 
 interface SettingsModalProps {
@@ -43,10 +51,13 @@ interface SettingsModalProps {
 
 const PROVIDERS: { id: ApiProvider; label: string; icon: any; placeholder: string; defaultModel: string }[] = [
   { id: 'gemini', label: 'Google Gemini / AI Studio', icon: Sparkles, placeholder: 'AIzaSy...', defaultModel: 'gemini-3.8-flash' },
-  { id: 'ollama', label: 'Ollama (Yerel LLM)', icon: Server, placeholder: 'Gerekli değil (opsiyonel)', defaultModel: 'llama3:latest' },
+  { id: 'anthropic', label: 'Anthropic (Claude)', icon: Sparkles, placeholder: 'sk-ant-...', defaultModel: 'claude-3-7-sonnet-latest' },
+  { id: 'openai', label: 'OpenAI (ChatGPT / GPT-4o / o3)', icon: Key, placeholder: 'sk-...', defaultModel: 'gpt-4o-mini' },
+  { id: 'nvidia', label: 'Nvidia NIM (Nemotron / Llama)', icon: Sparkles, placeholder: 'nvapi-...', defaultModel: 'nvidia/llama-3.3-nemotron-super-49b-v1.5' },
   { id: 'groq', label: 'Groq API (LLaMA 3.3)', icon: Key, placeholder: 'gsk_...', defaultModel: 'llama-3.3-70b-versatile' },
   { id: 'openrouter', label: 'OpenRouter (Tüm Modeller)', icon: Key, placeholder: 'sk-or-...', defaultModel: 'google/gemini-2.0-flash-exp:free' },
-  { id: 'openai', label: 'OpenAI Uyumlu API', icon: Key, placeholder: 'sk-...', defaultModel: 'gpt-4o-mini' }
+  { id: 'ollama', label: 'Ollama (Yerel LLM)', icon: Server, placeholder: 'Gerekli değil (opsiyonel)', defaultModel: 'llama3:latest' },
+  { id: 'lmstudio', label: 'LM Studio (Yerel LLM)', icon: Server, placeholder: 'Gerekli değil (opsiyonel)', defaultModel: 'local-model' }
 ];
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -66,8 +77,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [localAccessMode, setLocalAccessMode] = useState<SystemAccessMode>(systemAccessMode);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [mcpServers, setMcpServers] = useState<McpServerConfig[]>(() => McpService.getServers());
-  const [testingMcpId, setTestingMcpId] = useState<string | null>(null);
-  const [mcpTestMsg, setMcpTestMsg] = useState<string | null>(null);
 
   // Composio Durumu
   const [composioKey, setComposioKey] = useState<string>(() => ComposioService.getApiKey());
@@ -75,6 +84,149 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [composioToolkits, setComposioToolkits] = useState<ComposioToolkit[]>(() => ComposioService.getToolkits());
   const [isTestingComposio, setIsTestingComposio] = useState(false);
   const [composioTestResult, setComposioTestResult] = useState<{ success: boolean; message: string } | null>(null);
+
+  // Otomatik Güncelleme Durumu
+  const electronApi = (window as any).bulutbotAPI;
+  const appVersion: string = electronApi?.version || '1.0.0';
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatusPayload>({ status: 'idle', version: appVersion });
+
+  useEffect(() => {
+    if (!electronApi?.onUpdateStatus) return;
+    const unsubscribe = electronApi.onUpdateStatus((payload: UpdateStatusPayload) => {
+      setUpdateStatus(payload);
+    });
+    return () => {
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, [electronApi]);
+
+  const handleCheckUpdates = async () => {
+    if (!electronApi?.checkForUpdates) {
+      setUpdateStatus({ status: 'error', message: t('settings.updatesDevMode') });
+      return;
+    }
+    setUpdateStatus({ status: 'checking' });
+    const res = await electronApi.checkForUpdates();
+    if (!res?.success) {
+      setUpdateStatus({
+        status: res?.devMode ? 'up-to-date' : 'error',
+        version: res?.currentVersion || appVersion,
+        message: res?.devMode ? t('settings.updatesDevMode') : res?.message
+      });
+    }
+  };
+
+  const handleDownloadUpdate = async () => {
+    if (!electronApi?.downloadUpdate) return;
+    setUpdateStatus((prev) => ({ ...prev, status: 'downloading', percent: 0 }));
+    const res = await electronApi.downloadUpdate();
+    if (!res?.success) {
+      setUpdateStatus({ status: 'error', message: res?.message });
+    }
+  };
+
+  const handleInstallUpdate = () => {
+    electronApi?.installUpdate?.();
+  };
+
+  // Yedekleme & Geri Yükleme
+  const [backupMessage, setBackupMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const handleExportBackup = () => {
+    const json = BackupService.exportFullBackupJson();
+    const dateTag = new Date().toISOString().slice(0, 10);
+    BackupService.downloadTextFile(`bulutbot-yedek-${dateTag}.json`, json, 'application/json');
+  };
+
+  const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = String(reader.result || '');
+      const res = BackupService.importFullBackupJson(content);
+      if (res.success && res.counts) {
+        setBackupMessage({
+          ok: true,
+          text: t('settings.importSuccess', {
+            bots: String(res.counts.bots),
+            conversations: String(res.counts.conversations)
+          })
+        });
+        setTimeout(() => window.location.reload(), 1200);
+      } else {
+        setBackupMessage({
+          ok: false,
+          text: t('settings.importError', { error: res.error || '' })
+        });
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  // Yerel Bilgi Tabanı (RAG)
+  const [knowledgeDocs, setKnowledgeDocs] = useState<KnowledgeDocument[]>(() => KnowledgeService.getDocuments());
+
+  const handleUploadKnowledgeDoc = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = String(reader.result || '');
+      if (content.trim()) {
+        KnowledgeService.addDocument(file.name, content);
+        setKnowledgeDocs(KnowledgeService.getDocuments());
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleDeleteKnowledgeDoc = (id: string) => {
+    KnowledgeService.deleteDocument(id);
+    setKnowledgeDocs(KnowledgeService.getDocuments());
+  };
+
+  // Özel Araç Eklentileri (Custom Tools)
+  const [customTools, setCustomTools] = useState<CustomTool[]>(() => CustomToolService.getTools());
+  const [toolName, setToolName] = useState('');
+  const [toolCmd, setToolCmd] = useState('');
+  const [toolDesc, setToolDesc] = useState('');
+
+  const handleAddCustomTool = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!toolName.trim() || !toolCmd.trim()) return;
+    CustomToolService.addTool({ name: toolName, commandTemplate: toolCmd, description: toolDesc });
+    setCustomTools(CustomToolService.getTools());
+    setToolName('');
+    setToolCmd('');
+    setToolDesc('');
+  };
+
+  const handleToggleCustomTool = (id: string) => {
+    CustomToolService.toggleTool(id);
+    setCustomTools(CustomToolService.getTools());
+  };
+
+  const handleDeleteCustomTool = (id: string) => {
+    CustomToolService.deleteTool(id);
+    setCustomTools(CustomToolService.getTools());
+  };
+
+  // Token & Kullanım İstatistikleri
+  const [usageSummary, setUsageSummary] = useState(() => UsageService.getSummary());
+
+  useEffect(() => {
+    if (isOpen) {
+      setUsageSummary(UsageService.getSummary());
+    }
+  }, [isOpen]);
+
+  const handleResetUsage = () => {
+    UsageService.resetUsage();
+    setUsageSummary(UsageService.getSummary());
+  };
 
   const isLight = themeMode === 'light';
 
@@ -100,66 +252,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [modelName, setModelName] = useState('gemini-3.8-flash');
   const [showKeyText, setShowKeyText] = useState(false);
 
-  // Dinamik MCP Ekleme Formu
-  const [showAddMcpForm, setShowAddMcpForm] = useState(false);
-  const [newMcpName, setNewMcpName] = useState('');
-  const [newMcpTransport, setNewMcpTransport] = useState<'stdio' | 'sse' | 'http'>('http');
-  const [newMcpTarget, setNewMcpTarget] = useState('');
-  const [newMcpTools, setNewMcpTools] = useState('');
-
   if (!isOpen) return null;
-
-  const handleToggleMcp = (id: string) => {
-    McpService.toggleServer(id);
-    setMcpServers(McpService.getServers());
-  };
-
-  const handleAddMcpServer = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newMcpName.trim()) return;
-    const toolsParsed = newMcpTools
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean)
-      .map((tName) => ({ name: tName, description: `${tName} aracı` }));
-
-    McpService.addServer({
-      name: newMcpName.trim(),
-      transport: newMcpTransport,
-      url: newMcpTransport !== 'stdio' ? newMcpTarget.trim() : undefined,
-      command: newMcpTransport === 'stdio' ? newMcpTarget.trim() : undefined,
-      enabled: true,
-      tools: toolsParsed.length > 0 ? toolsParsed : [{ name: `${newMcpName.toLowerCase()}_action`, description: `${newMcpName} aracı` }]
-    });
-
-    setMcpServers(McpService.getServers());
-    setNewMcpName('');
-    setNewMcpTarget('');
-    setNewMcpTools('');
-    setShowAddMcpForm(false);
-  };
-
-  const handleDeleteMcpServer = (id: string) => {
-    McpService.deleteServer(id);
-    setMcpServers(McpService.getServers());
-  };
-
-  const handleTestMcp = async (id: string) => {
-    setTestingMcpId(id);
-    setMcpTestMsg(null);
-    const res = await McpService.testServer(id);
-    setTestingMcpId(null);
-    setMcpTestMsg(res.message);
-    setTimeout(() => setMcpTestMsg(null), 4000);
-  };
 
   const handleSaveComposio = async () => {
     ComposioService.setApiKey(composioKey);
     setIsTestingComposio(true);
     setComposioTestResult(null);
-    const res = await ComposioService.testConnection(composioKey);
+    const res = await McpService.testServer(COMPOSIO_SERVER_ID);
     setIsTestingComposio(false);
-    setComposioTestResult(res);
+    setComposioTestResult({ success: res.success, message: res.message });
+    setMcpServers(McpService.getServers());
   };
 
   const handleToggleToolkit = (tkId: string) => {
@@ -176,20 +278,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       if (p === 'ollama') {
         setEndpoint('http://localhost:11434');
         setKey('ollama');
+      } else if (p === 'lmstudio') {
+        setEndpoint('http://localhost:1234/v1');
+        setKey('lm-studio');
+      } else {
+        setEndpoint('');
+        if (key === 'ollama' || key === 'lm-studio') setKey('');
       }
     }
   };
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const effectiveKey = key.trim() || (provider === 'ollama' ? 'ollama' : '');
-    if (!effectiveKey) return;
+    const isLocal = provider === 'ollama' || provider === 'lmstudio';
+    const effectiveKey = key.trim() || (provider === 'ollama' ? 'ollama' : provider === 'lmstudio' ? 'lm-studio' : '');
+    if (!effectiveKey && !isLocal) return;
+
+    const defaultLocalEndpoint =
+      provider === 'ollama' ? 'http://localhost:11434' : provider === 'lmstudio' ? 'http://localhost:1234/v1' : undefined;
 
     onAddKey({
       name: name || `${provider.toUpperCase()} Bağlantısı`,
       provider,
       key: effectiveKey,
-      endpoint: endpoint.trim() || (provider === 'ollama' ? 'http://localhost:11434' : undefined),
+      endpoint: endpoint.trim() || defaultLocalEndpoint,
       modelName: modelName.trim() || undefined
     });
 
@@ -471,140 +583,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Model Context Protocol (MCP) Ağ Geçidi */}
-          <div
-            className={`p-4 rounded-2xl border space-y-3 ${
-              isLight ? 'bg-neutral-50 border-neutral-200' : 'bg-[#161722] border-white/[0.06]'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
-                <Server className="w-3.5 h-3.5 text-blue-400" />
-                <span>{t('settings.mcpTitle')}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowAddMcpForm(!showAddMcpForm)}
-                className="px-2.5 py-1 text-xs bg-blue-600 hover:bg-blue-500 text-white rounded-lg flex items-center gap-1 font-semibold transition-colors cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                <span>MCP Ekle</span>
-              </button>
-            </div>
-
-            {showAddMcpForm && (
-              <form onSubmit={handleAddMcpServer} className="p-3 rounded-xl bg-black/40 border border-blue-500/30 space-y-2.5">
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    required
-                    value={newMcpName}
-                    onChange={(e) => setNewMcpName(e.target.value)}
-                    placeholder="Sunucu Adı (Örn: Postgres MCP)"
-                    className="w-full bg-[#121218] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none"
-                  />
-                  <select
-                    value={newMcpTransport}
-                    onChange={(e) => setNewMcpTransport(e.target.value as any)}
-                    className="w-full bg-[#121218] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white outline-none"
-                  >
-                    <option value="http">HTTP / SSE</option>
-                    <option value="stdio">stdio (Yerel Komut)</option>
-                    <option value="sse">SSE</option>
-                  </select>
-                </div>
-                <input
-                  type="text"
-                  required
-                  value={newMcpTarget}
-                  onChange={(e) => setNewMcpTarget(e.target.value)}
-                  placeholder={newMcpTransport === 'stdio' ? "Komut (Örn: npx -y @modelcontextprotocol/server-postgres)" : "URL (Örn: http://localhost:8000/sse)"}
-                  className="w-full bg-[#121218] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none font-mono"
-                />
-                <input
-                  type="text"
-                  value={newMcpTools}
-                  onChange={(e) => setNewMcpTools(e.target.value)}
-                  placeholder="Araçlar (Virgülle ayırın, Örn: query_db, inspect_schema)"
-                  className="w-full bg-[#121218] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none"
-                />
-                <div className="flex justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddMcpForm(false)}
-                    className="px-2.5 py-1 text-xs text-neutral-400 hover:text-white"
-                  >
-                    {t('settings.cancel')}
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold"
-                  >
-                    {t('settings.save')}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            <div className="space-y-2">
-              {mcpServers.map((server) => (
-                <div
-                  key={server.id}
-                  className="p-3 rounded-xl bg-black/20 border border-white/[0.06] flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-white truncate">{server.name}</span>
-                      <span className="text-[9px] bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded font-mono uppercase">
-                        {server.transport}
-                      </span>
-                    </div>
-                    <div className="text-[10px] text-neutral-400 truncate mt-0.5 font-mono">
-                      {server.url || server.command}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleTestMcp(server.id)}
-                      disabled={testingMcpId === server.id}
-                      className="px-2.5 py-1 text-[11px] bg-white/[0.05] hover:bg-white/[0.1] text-neutral-200 rounded-lg cursor-pointer"
-                    >
-                      {testingMcpId === server.id ? t('settings.testing') : t('settings.verify')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleMcp(server.id)}
-                      className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
-                        server.enabled
-                          ? 'bg-blue-600 text-white border-blue-500'
-                          : 'bg-neutral-800 text-neutral-400 border-white/[0.08]'
-                      }`}
-                    >
-                      <Power className="w-3.5 h-3.5" />
-                    </button>
-                    {server.id !== 'composio-mcp' && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMcpServer(server.id)}
-                        className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
-                        title={t('common.delete')}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {mcpTestMsg && (
-              <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs flex items-center gap-2">
-                <Check className="w-3.5 h-3.5 shrink-0" />
-                <span>{mcpTestMsg}</span>
-              </div>
-            )}
-          </div>
+          <McpServersSection isLight={isLight} servers={mcpServers} onServersChanged={() => setMcpServers(McpService.getServers())} />
 
           {/* Kayıtlı API Anahtarları */}
           <div className="space-y-2">
@@ -688,6 +667,340 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </button>
               </div>
             ))}
+          </div>
+
+          {/* Yerel Bilgi Tabanı (RAG) */}
+          <div
+            className={`p-3.5 rounded-2xl border space-y-2.5 ${
+              isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.02] border-white/[0.06]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h4 className={`text-xs font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                  {t('settings.knowledgeTitle')}
+                </h4>
+                <p className="text-[10px] text-neutral-400">{t('settings.knowledgeDesc')}</p>
+              </div>
+              <label className="px-3 py-1.5 bg-blue-600/90 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0">
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t('settings.uploadDoc')}</span>
+                <input
+                  type="file"
+                  accept=".txt,.md,.json,.csv,.ts,.tsx,.js,.py,.log"
+                  onChange={handleUploadKnowledgeDoc}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            {knowledgeDocs.length === 0 ? (
+              <p className="text-[11px] text-neutral-500">{t('settings.noDocs')}</p>
+            ) : (
+              <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                {knowledgeDocs.map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-black/20 border border-white/[0.05] text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FileText className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      <span className="truncate text-white">{doc.name}</span>
+                      <span className="text-[10px] text-neutral-400 shrink-0">
+                        ({t('settings.chunksCount', { count: String(doc.chunks.length) })})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteKnowledgeDoc(doc.id)}
+                      className="p-1 text-neutral-400 hover:text-red-400 cursor-pointer"
+                      title={t('common.delete')}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Özel Araç Eklentileri (Custom Tools) */}
+          <div
+            className={`p-3.5 rounded-2xl border space-y-2.5 ${
+              isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.02] border-white/[0.06]'
+            }`}
+          >
+            <div>
+              <h4 className={`text-xs font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                {t('settings.customToolsTitle')}
+              </h4>
+              <p className="text-[10px] text-neutral-400">{t('settings.customToolsDesc')}</p>
+            </div>
+
+            <form onSubmit={handleAddCustomTool} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="text"
+                value={toolName}
+                onChange={(e) => setToolName(e.target.value)}
+                placeholder={t('settings.toolNamePlaceholder')}
+                className={`rounded-xl px-2.5 py-1.5 text-xs border outline-none ${
+                  isLight ? 'bg-white border-neutral-300 text-neutral-900' : 'bg-[#101016] border-white/10 text-white'
+                }`}
+              />
+              <input
+                type="text"
+                value={toolCmd}
+                onChange={(e) => setToolCmd(e.target.value)}
+                placeholder={t('settings.toolCmdPlaceholder')}
+                className={`rounded-xl px-2.5 py-1.5 text-xs border outline-none font-mono ${
+                  isLight ? 'bg-white border-neutral-300 text-neutral-900' : 'bg-[#101016] border-white/10 text-white'
+                }`}
+              />
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={toolDesc}
+                  onChange={(e) => setToolDesc(e.target.value)}
+                  placeholder={t('settings.toolDescPlaceholder')}
+                  className={`flex-1 min-w-0 rounded-xl px-2.5 py-1.5 text-xs border outline-none ${
+                    isLight ? 'bg-white border-neutral-300 text-neutral-900' : 'bg-[#101016] border-white/10 text-white'
+                  }`}
+                />
+                <button
+                  type="submit"
+                  className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold shrink-0 cursor-pointer"
+                >
+                  {t('settings.addCustomTool')}
+                </button>
+              </div>
+            </form>
+
+            {customTools.length === 0 ? (
+              <p className="text-[11px] text-neutral-500">{t('settings.noCustomTools')}</p>
+            ) : (
+              <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                {customTools.map((ct) => (
+                  <div
+                    key={ct.id}
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-black/20 border border-white/[0.05] text-xs gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-semibold text-white truncate">{ct.name}</span>
+                        <span className="text-[10px] font-mono text-blue-400">[TOOL:CUSTOM:{ct.id}]</span>
+                      </div>
+                      <p className="text-[10px] font-mono text-neutral-400 truncate">{ct.commandTemplate}</p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleCustomTool(ct.id)}
+                        className={`p-1 rounded-lg cursor-pointer ${ct.enabled ? 'text-emerald-400' : 'text-neutral-500'}`}
+                      >
+                        <Power className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCustomTool(ct.id)}
+                        className="p-1 text-neutral-400 hover:text-red-400 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Yedekleme & Geri Yükleme */}
+          <div
+            className={`p-3.5 rounded-2xl border space-y-2.5 ${
+              isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.02] border-white/[0.06]'
+            }`}
+          >
+            <div>
+              <h4 className={`text-xs font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                {t('settings.backupTitle')}
+              </h4>
+              <p className="text-[10px] text-neutral-400">{t('settings.backupDesc')}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                className="px-3 py-1.5 bg-blue-600/90 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{t('settings.exportBackup')}</span>
+              </button>
+              <label className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{t('settings.importBackup')}</span>
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleImportBackup}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            {backupMessage && (
+              <p className={`text-[11px] ${backupMessage.ok ? 'text-emerald-400' : 'text-red-400'}`}>
+                {backupMessage.text}
+              </p>
+            )}
+          </div>
+
+          {/* Token & Kullanım İstatistikleri */}
+          <div
+            className={`p-3.5 rounded-2xl border space-y-2.5 ${
+              isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.02] border-white/[0.06]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h4 className={`text-xs font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                  {t('settings.usageTitle')}
+                </h4>
+                <p className="text-[10px] text-neutral-400">{t('settings.usageDesc')}</p>
+              </div>
+              {usageSummary.totalMessages > 0 && (
+                <button
+                  type="button"
+                  onClick={handleResetUsage}
+                  className="px-2.5 py-1 bg-white/10 hover:bg-red-500/20 text-neutral-300 hover:text-red-300 rounded-lg text-[11px] font-medium cursor-pointer"
+                >
+                  {t('settings.resetUsage')}
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="p-2 rounded-xl bg-black/20 border border-white/[0.05]">
+                <div className="text-[10px] text-neutral-400">{t('settings.totalMessages')}</div>
+                <div className="text-sm font-bold text-white">{usageSummary.totalMessages}</div>
+              </div>
+              <div className="p-2 rounded-xl bg-black/20 border border-white/[0.05]">
+                <div className="text-[10px] text-neutral-400">{t('settings.totalTokens')}</div>
+                <div className="text-sm font-bold text-blue-400">
+                  {(usageSummary.totalInputTokens + usageSummary.totalOutputTokens).toLocaleString()}
+                </div>
+              </div>
+              <div className="p-2 rounded-xl bg-black/20 border border-white/[0.05]">
+                <div className="text-[10px] text-neutral-400">{t('settings.estCost')}</div>
+                <div className="text-sm font-bold text-emerald-400">
+                  ${usageSummary.totalCostUsd.toFixed(4)}
+                </div>
+              </div>
+            </div>
+
+            {usageSummary.entries.length === 0 ? (
+              <p className="text-[11px] text-neutral-500">{t('settings.noUsageYet')}</p>
+            ) : (
+              <div className="space-y-1 max-h-28 overflow-y-auto">
+                {usageSummary.entries.map((entry) => (
+                  <div
+                    key={entry.key}
+                    className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-black/20 text-[11px]"
+                  >
+                    <span className="text-white truncate">
+                      {entry.botName} <span className="text-neutral-400">({entry.provider} / {entry.model})</span>
+                    </span>
+                    <span className="font-mono text-neutral-300 shrink-0 ml-2">
+                      {(entry.inputTokens + entry.outputTokens).toLocaleString()} tok · ${entry.estimatedCostUsd.toFixed(4)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Uygulama Güncellemeleri (Auto-Updater) */}
+          <div
+            className={`p-3.5 rounded-2xl border space-y-2.5 ${
+              isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.02] border-white/[0.06]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h4 className={`text-xs font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                  {t('settings.updatesTitle')}
+                </h4>
+                <p className="text-[10px] text-neutral-400">
+                  {t('settings.updatesVersion', { version: appVersion })}
+                </p>
+              </div>
+
+              {updateStatus.status === 'available' && (
+                <button
+                  type="button"
+                  onClick={handleDownloadUpdate}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{t('settings.downloadUpdate')}</span>
+                </button>
+              )}
+
+              {updateStatus.status === 'downloaded' && (
+                <button
+                  type="button"
+                  onClick={handleInstallUpdate}
+                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{t('settings.installUpdate')}</span>
+                </button>
+              )}
+
+              {(updateStatus.status === 'idle' || updateStatus.status === 'up-to-date' || updateStatus.status === 'error' || updateStatus.status === 'checking') && (
+                <button
+                  type="button"
+                  onClick={handleCheckUpdates}
+                  disabled={updateStatus.status === 'checking'}
+                  className="px-3 py-1.5 bg-white/10 hover:bg-white/20 disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${updateStatus.status === 'checking' ? 'animate-spin' : ''}`} />
+                  <span>{updateStatus.status === 'checking' ? t('settings.checkingUpdates') : t('settings.checkUpdates')}</span>
+                </button>
+              )}
+            </div>
+
+            {updateStatus.status === 'available' && (
+              <p className="text-[11px] text-blue-400 font-medium">
+                {t('settings.updateAvailable', { version: updateStatus.version || '' })}
+              </p>
+            )}
+
+            {updateStatus.status === 'downloading' && (
+              <div className="space-y-1">
+                <p className="text-[11px] text-blue-400">
+                  {t('settings.downloadingUpdate', { percent: String(updateStatus.percent || 0) })}
+                </p>
+                <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-blue-500 transition-all duration-300"
+                    style={{ width: `${updateStatus.percent || 0}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {updateStatus.status === 'downloaded' && (
+              <p className="text-[11px] text-emerald-400 font-medium">
+                {t('settings.updateReady', { version: updateStatus.version || '' })}
+              </p>
+            )}
+
+            {updateStatus.status === 'up-to-date' && (
+              <p className="text-[11px] text-emerald-400">
+                {updateStatus.message || t('settings.upToDate', { version: updateStatus.version || appVersion })}
+              </p>
+            )}
+
+            {updateStatus.status === 'error' && updateStatus.message && (
+              <p className="text-[11px] text-amber-400">{updateStatus.message}</p>
+            )}
           </div>
         </div>
 

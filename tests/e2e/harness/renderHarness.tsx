@@ -13,7 +13,7 @@ export interface MountOptions {
   onboarded?: boolean;
 }
 
-export async function mountFareBotApp(options: MountOptions = {}): Promise<RenderResult & { mockIpc: typeof mockIpc; mockStorage: typeof mockStorage }> {
+export async function mountBulutBotApp(options: MountOptions = {}): Promise<RenderResult & { mockIpc: typeof mockIpc; mockStorage: typeof mockStorage }> {
   // 1. Reset and install mocks
   mockIpc.reset();
   mockStorage.clear();
@@ -26,9 +26,9 @@ export async function mountFareBotApp(options: MountOptions = {}): Promise<Rende
   // 2. Setup storage
   if (options.onboarded !== false) {
     mockStorage.seed({
-      farebot_onboarded: 'true',
-      farebot_username: 'Yağız',
-      farebot_api_keys: [{ id: 'key-test', name: 'Test Key', provider: 'gemini', key: 'mock-key-12345', createdAt: Date.now() }],
+      bulutbot_onboarded: 'true',
+      bulutbot_username: 'Yağız',
+      bulutbot_api_keys: [{ id: 'key-test', name: 'Test Key', provider: 'gemini', key: 'mock-key-12345', createdAt: Date.now() }],
       ...(options.storageSeed || {})
     });
   } else if (options.storageSeed) {

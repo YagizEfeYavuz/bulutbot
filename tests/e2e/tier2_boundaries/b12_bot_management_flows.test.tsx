@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, renderHook, act } from '@testing-library/react';
 import { CharacterCreator } from '../../../src/components/CharacterCreator';
 import { AvatarRenderer } from '../../../src/components/AvatarRenderer';
-import { useFareStore } from '../../../src/store/useFareStore';
+import { useBulutStore } from '../../../src/store/useBulutStore';
 import { mockStorage } from '../harness/mockStorage';
 import { Bot } from '../../../src/types';
 
@@ -29,7 +29,7 @@ describe('Feature 12 (Tier 2): Bot Management & Configuration Boundary Cases', (
     expect(nameInput).toHaveValue(longName);
   });
 
-  it('TC-B12-03: AvatarRenderer renders custom FareBot original shapes (shield, chip, star) safely', () => {
+  it('TC-B12-03: AvatarRenderer renders custom BulutBot original shapes (shield, chip, star) safely', () => {
     const { container: shieldContainer } = render(
       <AvatarRenderer shape="shield" color="green" expression="attentive" size="md" />
     );
@@ -58,8 +58,8 @@ describe('Feature 12 (Tier 2): Bot Management & Configuration Boundary Cases', (
     };
 
     mockStorage.seed({
-      farebot_bots: [botToDelete],
-      farebot_conversations: [
+      bulutbot_bots: [botToDelete],
+      bulutbot_conversations: [
         {
           id: 'dm-bot-to-delete',
           title: 'Geçici Bot',
@@ -71,7 +71,7 @@ describe('Feature 12 (Tier 2): Bot Management & Configuration Boundary Cases', (
       ]
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
     expect(result.current.bots.some(b => b.id === 'bot-to-delete')).toBe(true);
 
     act(() => {
@@ -82,12 +82,12 @@ describe('Feature 12 (Tier 2): Bot Management & Configuration Boundary Cases', (
     expect(result.current.conversations.some(c => c.id === 'dm-bot-to-delete')).toBe(false);
   });
 
-  it('TC-B12-05: Empty array in farebot_bots storage initializes with default bot fallback', () => {
+  it('TC-B12-05: Empty array in bulutbot_bots storage initializes with default bot fallback', () => {
     mockStorage.seed({
-      farebot_bots: []
+      bulutbot_bots: []
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
     expect(result.current.bots).toBeDefined();
     expect(Array.isArray(result.current.bots)).toBe(true);
   });

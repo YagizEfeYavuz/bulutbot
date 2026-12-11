@@ -1,13 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useFareStore } from '../../../src/store/useFareStore';
+import { useBulutStore } from '../../../src/store/useBulutStore';
 import { mockStorage } from '../harness/mockStorage';
 import { TaskSchedulerService } from '../../../src/services/taskSchedulerService';
 
 describe('Feature 17 (Tier 1): Autonomous Scheduled Tasks', () => {
   it('TC-F17-01: Initializes scheduledTasks array from store or default', () => {
     mockStorage.clear();
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     expect(result.current.scheduledTasks).toBeDefined();
     expect(Array.isArray(result.current.scheduledTasks)).toBe(true);
@@ -15,7 +15,7 @@ describe('Feature 17 (Tier 1): Autonomous Scheduled Tasks', () => {
 
   it('TC-F17-02: Adding a scheduled task computes nextRun and updates state', () => {
     mockStorage.clear();
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     act(() => {
       result.current.addScheduledTask({
@@ -37,7 +37,7 @@ describe('Feature 17 (Tier 1): Autonomous Scheduled Tasks', () => {
 
   it('TC-F17-03: Toggling and deleting a scheduled task', () => {
     mockStorage.clear();
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     act(() => {
       result.current.addScheduledTask({

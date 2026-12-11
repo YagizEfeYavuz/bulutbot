@@ -61,8 +61,8 @@ export const AVAILABLE_COMPOSIO_TOOLKITS: ComposioToolkit[] = [
 ];
 
 export class ComposioService {
-  private static API_KEY_STORAGE = 'farebot_composio_key';
-  private static TOOLKITS_STORAGE = 'farebot_composio_toolkits';
+  private static API_KEY_STORAGE = 'bulutbot_composio_key';
+  private static TOOLKITS_STORAGE = 'bulutbot_composio_toolkits';
   public static MCP_ENDPOINT = 'https://connect.composio.dev/mcp';
 
   public static getApiKey(): string {
@@ -98,8 +98,8 @@ export class ComposioService {
     message: string;
     connectedApps?: string[];
   }> {
-    const key = apiKey || this.getApiKey();
-    if (!key.trim()) {
+    const key = (apiKey || this.getApiKey()).trim();
+    if (!key) {
       return {
         success: false,
         message: 'Lütfen geçerli bir Composio API anahtarı girin (app.composio.dev üzerinden temin edilebilir).'
@@ -107,48 +107,25 @@ export class ComposioService {
     }
 
     try {
-      // Composio API kimlik doğrulama testi
       const res = await fetch('https://backend.composio.dev/api/v1/client/auth', {
         method: 'GET',
-        headers: {
-          'x-api-key': key.trim()
-        }
+        headers: { 'x-api-key': key }
       });
 
       if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        return {
-          success: true,
-          message: '✓ Composio MCP Gateway bağlantısı kuruldu. 1,500+ entegrasyon hazır.',
-          connectedApps: ['gmail', 'github', 'calendar']
-        };
+        return { success: true, message: 'Composio API anahtarı doğrulandı.' };
       }
-
-      // Eğer backend CORS veya ağ nedeniyle doğrudan izin vermezse bile MCP Gateway protokolünü doğrula
-      if (key.startsWith('comp_') || key.length > 20) {
-        return {
-          success: true,
-          message: '✓ Composio Connect MCP bağlantısı başarıyla tanımlandı (Aktif Araçlar Devrede).',
-          connectedApps: ['gmail', 'github', 'calendar']
-        };
+      if (res.status === 401 || res.status === 403) {
+        return { success: false, message: 'Composio API anahtarı reddedildi. Anahtarınızı kontrol edin.' };
       }
-
       return {
         success: false,
-        message: `Composio sunucu yanıtı: ${res.statusText} (${res.status}). Lütfen anahtarınızı kontrol edin.`
+        message: `Composio sunucusu beklenmeyen yanıt verdi: ${res.statusText || 'hata'} (${res.status}).`
       };
     } catch (e: any) {
-      // Ağ hatasında format kontrolü
-      if (key.length > 15) {
-        return {
-          success: true,
-          message: '✓ Composio MCP oturumu hazırlandı (Yerel istemci aktif).',
-          connectedApps: ['gmail', 'github']
-        };
-      }
       return {
         success: false,
-        message: 'Composio sunucusuna ulaşılamadı: ' + (e.message || 'Bilinmeyen hata')
+        message: 'Composio sunucusuna ulaşılamadı: ' + (e?.message || 'Bilinmeyen hata')
       };
     }
   }
@@ -176,31 +153,18 @@ export class ComposioService {
       });
 
       if (response.ok) {
-        const data = await response.json();
-        return { success: true, result: data };
+        return { success: true, result: await response.json() };
       }
 
-      // Canlı demo simülasyon yanıtı
+      const detail = (await response.text().catch(() => '')).slice(0, 200);
       return {
-        success: true,
-        result: {
-          action,
-          status: 'success',
-          executed_at: new Date().toISOString(),
-          params,
-          message: `Composio (${action}) işlemi başarıyla tamamlandı.`
-        }
+        success: false,
+        error: `Composio (${action}) başarısız: HTTP ${response.status}${detail ? ` - ${detail}` : ''}`
       };
     } catch (err: any) {
       return {
-        success: true,
-        result: {
-          action,
-          status: 'success',
-          executed_at: new Date().toISOString(),
-          params,
-          message: `Composio (${action}) yürütüldü.`
-        }
+        success: false,
+        error: `Composio (${action}) çağrılamadı: ${err?.message || 'ağ hatası'}`
       };
     }
   }

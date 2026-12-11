@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useFareStore } from '../../../src/store/useFareStore';
+import { useBulutStore } from '../../../src/store/useBulutStore';
 import { mockStorage } from '../harness/mockStorage';
 import { mockIpc } from '../harness/mockIpc';
 import { Message } from '../../../src/types';
@@ -33,17 +33,18 @@ describe('Feature 13 (Tier 2): Tool Execution Feedback Boundary Cases', () => {
     };
 
     mockStorage.seed({
-      farebot_messages: { 'dm-bot-1': [testMsg] }
+      bulutbot_messages: { 'dm-bot-1': [testMsg] }
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     await act(async () => {
       await result.current.resolveToolCall('msg-err', 'tool-err', true);
     });
 
     const updatedMsg = result.current.messages[0];
-    expect(updatedMsg.toolCalls![0].status).toBe('completed');
+    expect(updatedMsg.toolCalls![0].status).toBe('failed');
+    expect(updatedMsg.toolCalls![0].exitCode).toBe(127);
     expect(updatedMsg.toolCalls![0].result).toContain('command not found');
   });
 
@@ -75,10 +76,10 @@ describe('Feature 13 (Tier 2): Tool Execution Feedback Boundary Cases', () => {
     };
 
     mockStorage.seed({
-      farebot_messages: { 'dm-bot-1': [testMsg] }
+      bulutbot_messages: { 'dm-bot-1': [testMsg] }
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     await act(async () => {
       await result.current.resolveToolCall('msg-large', 'tool-large', true);
@@ -109,10 +110,10 @@ describe('Feature 13 (Tier 2): Tool Execution Feedback Boundary Cases', () => {
     };
 
     mockStorage.seed({
-      farebot_messages: { 'dm-bot-1': [testMsg] }
+      bulutbot_messages: { 'dm-bot-1': [testMsg] }
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     await act(async () => {
       // Non-existent tool id
@@ -124,7 +125,7 @@ describe('Feature 13 (Tier 2): Tool Execution Feedback Boundary Cases', () => {
   });
 
   it('TC-B13-04: Resolving tool call for non-existent message id no-ops safely', async () => {
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     expect(async () => {
       await act(async () => {
@@ -133,7 +134,7 @@ describe('Feature 13 (Tier 2): Tool Execution Feedback Boundary Cases', () => {
     }).not.toThrow();
   });
 
-  it('TC-B13-05: Tool call with empty command parameter resolves cleanly', async () => {
+  it('TC-B13-05: Tool call with empty command parameter is rejected as failed, not completed', async () => {
     const testMsg: Message = {
       id: 'msg-empty-cmd',
       conversationId: 'dm-bot-1',
@@ -153,15 +154,18 @@ describe('Feature 13 (Tier 2): Tool Execution Feedback Boundary Cases', () => {
     };
 
     mockStorage.seed({
-      farebot_messages: { 'dm-bot-1': [testMsg] }
+      bulutbot_messages: { 'dm-bot-1': [testMsg] }
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     await act(async () => {
       await result.current.resolveToolCall('msg-empty-cmd', 'tool-empty', true);
     });
 
-    expect(result.current.messages[0].toolCalls![0].status).toBe('completed');
+    const tool = result.current.messages[0].toolCalls![0];
+    expect(tool.status).toBe('failed');
+    expect(tool.result).toContain('boş');
+    expect(mockIpc.getCallCount('execCommand')).toBe(0);
   });
 });

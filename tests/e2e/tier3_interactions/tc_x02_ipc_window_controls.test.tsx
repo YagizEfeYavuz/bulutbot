@@ -7,7 +7,7 @@ import { SystemService } from '../../../src/services/systemService';
 const WindowHeaderBar: React.FC = () => {
   return (
     <header className="flex justify-between p-2 select-none" data-app-region="drag">
-      <span>FareBot Control Bar</span>
+      <span>BulutBot Control Bar</span>
       <div data-app-region="no-drag">
         <button data-testid="x-min" onClick={() => SystemService.windowMinimize()}>Min</button>
         <button data-testid="x-max" onClick={() => SystemService.windowMaximize()}>Max</button>

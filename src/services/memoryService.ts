@@ -1,7 +1,7 @@
 import { BotMemoryItem } from '../types';
 
 export class MemoryService {
-  private static STORAGE_KEY = 'farebot_bot_memories';
+  private static STORAGE_KEY = 'bulutbot_bot_memories';
 
   public static getMemories(botId?: string): BotMemoryItem[] {
     if (typeof localStorage === 'undefined') return [];
@@ -122,7 +122,7 @@ Gerektiğinde bu bilgileri bağlam olarak dikkate al.`;
 
   public static detectAndStoreMemories(botId: string, text: string): BotMemoryItem[] {
     if (!text) return [];
-    const matches = Array.from(text.matchAll(/\[TOOL:REMEMBER\]\s*(\{.*?\})/g));
+    const matches = Array.from(text.matchAll(/\[TOOL:REMEMBER\][ \t]*(\{.*\})/g));
     const stored: BotMemoryItem[] = [];
 
     for (const match of matches) {
@@ -137,7 +137,9 @@ Gerektiğinde bu bilgileri bağlam olarak dikkate al.`;
           });
           stored.push(item);
         }
-      } catch {}
+      } catch {
+        // Geçersiz JSON: kayıt atlanır
+      }
     }
     return stored;
   }

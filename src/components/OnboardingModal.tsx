@@ -229,17 +229,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     setApiError(null);
 
     try {
-      let list: { id: string; name: string; description?: string }[] = [];
-      if (provider === 'gemini') {
-        list = await ApiService.fetchGeminiModels(apiKey.trim());
-      } else {
-        list = await ApiService.fetchOpenAIModels(apiKey.trim(), endpoint.trim() || undefined);
-      }
+      const list = await ApiService.fetchProviderModels(provider, apiKey.trim(), endpoint.trim() || undefined);
 
       setFetchedModels(list);
       setIsKeyValidated(true);
       if (list.length > 0) {
-        const preferred = list.find((m) => m.id.includes('flash') || m.id.includes('4o')) || list[0];
+        const preferred = list.find((m) => m.id.includes('flash') || m.id.includes('sonnet') || m.id.includes('4o')) || list[0];
         setModelName(preferred.id);
       }
       return true;
@@ -287,7 +282,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         isDark ? 'bg-[#090a10] text-neutral-100' : 'bg-[#fcfcfd] text-slate-900'
       }`}
     >
-      {/* 1. Sol Yüzen Menü (FareBot Konsol Dock) */}
+      {/* 1. Sol Yüzen Menü (BulutBot Konsol Dock) */}
       <div
         className={`absolute left-6 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-3 p-2 rounded-2xl transition-all duration-300 ${
           isDark
@@ -295,7 +290,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             : 'bg-white border border-slate-200/90 shadow-[0_8px_24px_rgba(0,0,0,0.06)]'
         }`}
       >
-        {/* FareBot Stüdyo Rozeti */}
+        {/* BulutBot Stüdyo Rozeti */}
         <div className={`p-2 rounded-xl flex items-center justify-center ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
           <BotIcon className="w-5 h-5" />
         </div>
@@ -363,7 +358,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
       {/* 2. Merkez Tuval Alanı */}
       <div className="flex-1 flex flex-col items-center justify-center p-8 relative overflow-hidden">
-        {/* FareBot Ambient Aydınlatması (Arka plan vurgusu) */}
+        {/* BulutBot Ambient Aydınlatması (Arka plan vurgusu) */}
         <div
           className={`absolute w-96 h-96 rounded-full blur-[120px] pointer-events-none transition-all duration-700 ${
             isDark ? 'opacity-25' : 'opacity-15'
@@ -623,7 +618,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               <label className={`block text-[11px] font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-neutral-400' : 'text-slate-500'}`}>
                 Model Sağlayıcı
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -639,7 +634,24 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                       : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
                 >
-                  Google Gemini (Önerilen)
+                  Google Gemini
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProvider('anthropic');
+                    setFetchedModels([]);
+                    setIsKeyValidated(false);
+                  }}
+                  className={`p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+                    provider === 'anthropic'
+                      ? 'border-blue-500 bg-blue-600/15 text-blue-400 font-bold'
+                      : isDark
+                      ? 'border-white/10 bg-white/[0.02] text-neutral-400 hover:bg-white/[0.05]'
+                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  Anthropic (Claude)
                 </button>
                 <button
                   type="button"

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useFareStore } from '../../../src/store/useFareStore';
+import { useBulutStore } from '../../../src/store/useBulutStore';
 import { SystemService } from '../../../src/services/systemService';
 import { mockIpc } from '../harness/mockIpc';
 import { mockStorage } from '../harness/mockStorage';
@@ -40,10 +40,10 @@ describe('Tier 3 Interaction TC-X05: F10 (Dynamic System Info) + F13 (Tool Safeg
     };
 
     mockStorage.seed({
-      farebot_messages: { 'dm-bot-1': [testMsg] }
+      bulutbot_messages: { 'dm-bot-1': [testMsg] }
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     await act(async () => {
       await result.current.resolveToolCall('msg-uname', 'tool-uname', true);

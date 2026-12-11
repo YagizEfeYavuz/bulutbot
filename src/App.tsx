@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useFareStore } from './store/useFareStore';
+import { useBulutStore } from './store/useBulutStore';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
 import { ChatArea } from './components/ChatArea';
@@ -10,8 +10,8 @@ import { SettingsModal } from './components/SettingsModal';
 import { OnboardingModal } from './components/OnboardingModal';
 import { TaskModal } from './components/TaskModal';
 import { AvatarRenderer } from './components/AvatarRenderer';
-import { Bot } from './types';
-import { Users, X, Check } from 'lucide-react';
+import { Bot, Conversation } from './types';
+import { Users, X, Check, Crown, Trash2 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { I18nProvider, useTranslation } from './i18n/I18nContext';
 
@@ -45,7 +45,12 @@ const AppContent: React.FC = () => {
     addApiKey,
     deleteApiKey,
     createGroupChat,
+    updateGroupChat,
+    deleteConversation,
+    updateConversationManager,
+    updateConversationWorkspace,
     sendMessage,
+    stopGeneration,
     clearMessages,
     resolveToolCall,
     scheduledTasks,
@@ -53,7 +58,7 @@ const AppContent: React.FC = () => {
     toggleScheduledTask,
     deleteScheduledTask,
     runScheduledTaskNow
-  } = useFareStore();
+  } = useBulutStore();
 
   const [isBotModalOpen, setIsBotModalOpen] = useState(false);
   const [botToEdit, setBotToEdit] = useState<Bot | null>(null);
@@ -64,8 +69,10 @@ const AppContent: React.FC = () => {
   const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
 
   // Grup modalı
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [groupTitle, setGroupTitle] = useState('');
   const [selectedGroupBotIds, setSelectedGroupBotIds] = useState<string[]>([]);
+  const [selectedManagerBotId, setSelectedManagerBotId] = useState<string>('');
 
   const isLight = themeMode === 'light';
   const unreadMailCount = mailMessages.filter((m) => m.senderId !== 'user' && m.status === 'unread').length;
@@ -93,12 +100,50 @@ const AppContent: React.FC = () => {
     }
   };
 
-  const handleCreateGroup = (e: React.FormEvent) => {
+  const handleOpenEditGroup = (groupConv: Conversation) => {
+    setEditingGroupId(groupConv.id);
+    setGroupTitle(groupConv.title);
+    const validIds = groupConv.participantBotIds.filter((id) => bots.some((b) => b.id === id));
+    setSelectedGroupBotIds(validIds.length > 0 ? validIds : bots.map((b) => b.id));
+    setSelectedManagerBotId(groupConv.managerBotId || '');
+    setIsGroupModalOpen(true);
+  };
+
+  const handleDeleteGroup = (groupConv: Conversation) => {
+    if (window.confirm(t('group.deleteGroupConfirm', { title: groupConv.title }))) {
+      deleteConversation(groupConv.id);
+      if (editingGroupId === groupConv.id) {
+        setIsGroupModalOpen(false);
+        setEditingGroupId(null);
+      }
+    }
+  };
+
+  const handleSaveGroup = (e: React.FormEvent) => {
     e.preventDefault();
     if (!groupTitle.trim() || selectedGroupBotIds.length === 0) return;
-    createGroupChat(groupTitle.trim(), selectedGroupBotIds);
+    const validManagerId =
+      selectedManagerBotId && selectedGroupBotIds.includes(selectedManagerBotId)
+        ? selectedManagerBotId
+        : undefined;
+    if (editingGroupId) {
+      updateGroupChat(editingGroupId, {
+        title: groupTitle.trim(),
+        participantBotIds: selectedGroupBotIds,
+        managerBotId: validManagerId
+      });
+    } else {
+      createGroupChat(
+        groupTitle.trim(),
+        selectedGroupBotIds,
+        undefined,
+        validManagerId
+      );
+    }
+    setEditingGroupId(null);
     setGroupTitle('');
     setSelectedGroupBotIds([]);
+    setSelectedManagerBotId('');
     setIsGroupModalOpen(false);
   };
 
@@ -141,9 +186,14 @@ const AppContent: React.FC = () => {
           onOpenTasksModal={() => setIsTasksModalOpen(true)}
           onOpenNewBotModal={handleOpenNewBot}
           onOpenNewGroupModal={() => {
+            setEditingGroupId(null);
+            setGroupTitle('');
             setSelectedGroupBotIds(bots.map((b) => b.id));
+            setSelectedManagerBotId('');
             setIsGroupModalOpen(true);
           }}
+          onEditGroup={handleOpenEditGroup}
+          onDeleteGroup={handleDeleteGroup}
           onOpenSettingsModal={() => setIsSettingsModalOpen(true)}
           onEditBot={handleOpenEditBot}
         />
@@ -171,6 +221,7 @@ const AppContent: React.FC = () => {
             systemAccessMode={systemAccessMode}
             onUpdateSystemAccessMode={setSystemAccessMode}
             onSendMessage={sendMessage}
+            onStopGeneration={stopGeneration}
             onClearMessages={clearMessages}
             onResolveTool={resolveToolCall}
             onOpenNewBotModal={handleOpenNewBot}
@@ -179,6 +230,12 @@ const AppContent: React.FC = () => {
               const b = bots.find((x) => x.id === botId);
               if (b) updateBot(botId, { ...b, modelId });
             }}
+            onUpdateBotEffort={(botId, effort) => {
+              const b = bots.find((x) => x.id === botId);
+              if (b) updateBot(botId, { ...b, effort });
+            }}
+            onUpdateWorkspacePath={updateConversationWorkspace}
+            onUpdateGroupManager={updateConversationManager}
             onOpenMailbox={() => setIsMailboxOpen(true)}
             onSelectConversation={(id) => {
               setActiveConversationId(id);
@@ -213,6 +270,7 @@ const AppContent: React.FC = () => {
       <BotModal
         isOpen={isBotModalOpen}
         botToEdit={botToEdit}
+        apiKeys={apiKeys}
         themeMode={themeMode}
         onClose={() => setIsBotModalOpen(false)}
         onSave={handleSaveBot}
@@ -256,18 +314,22 @@ const AppContent: React.FC = () => {
           >
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-xs flex items-center gap-2">
-                <Users className="w-4 h-4 text-purple-400" /> {t('group.newGroupTitle')}
+                <Users className="w-4 h-4 text-purple-400" />{' '}
+                {editingGroupId ? t('group.editGroupTitle') : t('group.newGroupTitle')}
               </h3>
               <button
                 type="button"
-                onClick={() => setIsGroupModalOpen(false)}
+                onClick={() => {
+                  setIsGroupModalOpen(false);
+                  setEditingGroupId(null);
+                }}
                 className="text-neutral-400 hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateGroup} className="space-y-4">
+            <form onSubmit={handleSaveGroup} className="space-y-4">
               <div>
                 <label className="text-[11px] font-semibold text-neutral-400 block mb-1">{t('group.titleLabel')}</label>
                 <input
@@ -300,7 +362,10 @@ const AppContent: React.FC = () => {
                     <span className="text-neutral-600 text-[10px]">|</span>
                     <button
                       type="button"
-                      onClick={() => setSelectedGroupBotIds([])}
+                      onClick={() => {
+                        setSelectedGroupBotIds([]);
+                        setSelectedManagerBotId('');
+                      }}
                       className="text-[10px] text-neutral-400 hover:underline cursor-pointer"
                     >
                       {t('common.none')}
@@ -311,6 +376,7 @@ const AppContent: React.FC = () => {
                 <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                   {bots.map((b) => {
                     const isChecked = selectedGroupBotIds.includes(b.id);
+                    const isSelectedManager = isChecked && selectedManagerBotId === b.id;
                     return (
                       <label
                         key={b.id}
@@ -322,7 +388,7 @@ const AppContent: React.FC = () => {
                             : 'border-white/[0.04] bg-white/[0.01] hover:bg-white/[0.03]'
                         }`}
                       >
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <AvatarRenderer
                             shape={b.avatarShape}
                             color={b.avatarColor}
@@ -330,9 +396,17 @@ const AppContent: React.FC = () => {
                             size="xs"
                             animate={false}
                           />
-                          <div>
-                            <span className="text-xs font-semibold block">{b.name}</span>
-                            <span className="text-[10px] text-neutral-400 block">{b.role}</span>
+                          <div className="min-w-0">
+                            <span className="text-xs font-semibold flex items-center gap-1.5">
+                              <span className="truncate">{b.name}</span>
+                              {isSelectedManager && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-400 text-[9px] font-bold">
+                                  <Crown className="w-2.5 h-2.5" />
+                                  {t('group.managerBadge')}
+                                </span>
+                              )}
+                            </span>
+                            <span className="text-[10px] text-neutral-400 block truncate">{b.role}</span>
                           </div>
                         </div>
                         <input
@@ -343,6 +417,9 @@ const AppContent: React.FC = () => {
                               setSelectedGroupBotIds([...selectedGroupBotIds, b.id]);
                             } else {
                               setSelectedGroupBotIds(selectedGroupBotIds.filter((id) => id !== b.id));
+                              if (selectedManagerBotId === b.id) {
+                                setSelectedManagerBotId('');
+                              }
                             }
                           }}
                           className="rounded text-blue-600 focus:ring-blue-500"
@@ -353,21 +430,69 @@ const AppContent: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.06]">
-                <button
-                  type="button"
-                  onClick={() => setIsGroupModalOpen(false)}
-                  className="px-3.5 py-1.5 text-xs text-neutral-400 hover:bg-neutral-200 dark:hover:bg-white/[0.06] rounded-xl cursor-pointer"
-                >
-                  {t('group.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={!groupTitle.trim() || selectedGroupBotIds.length === 0}
-                  className="px-4 py-1.5 text-xs bg-blue-600 hover:bg-blue-500 disabled:opacity-30 text-white font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm"
-                >
-                  <Check className="w-3.5 h-3.5" /> {t('group.createGroup')}
-                </button>
+              {selectedGroupBotIds.length > 0 && (
+                <div>
+                  <label className="text-[11px] font-semibold text-neutral-400 flex items-center gap-1.5 mb-1.5">
+                    <Crown className="w-3.5 h-3.5 text-amber-400" />
+                    <span>{t('group.managerLabel')}</span>
+                  </label>
+                  <select
+                    aria-label={t('group.managerLabel')}
+                    value={selectedManagerBotId}
+                    onChange={(e) => setSelectedManagerBotId(e.target.value)}
+                    className={`w-full rounded-xl px-3 py-2 text-xs border outline-none cursor-pointer ${
+                      isLight
+                        ? 'bg-neutral-100 border-neutral-300 text-neutral-900 focus:border-blue-500'
+                        : 'bg-[#16161d] border-white/[0.08] text-white focus:border-blue-500'
+                    }`}
+                  >
+                    <option value="">{t('group.managerAuto')}</option>
+                    {bots
+                      .filter((b) => selectedGroupBotIds.includes(b.id))
+                      .map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name} ({b.role})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
+                <div>
+                  {editingGroupId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = conversations.find((c) => c.id === editingGroupId);
+                        if (target) handleDeleteGroup(target);
+                      }}
+                      className="px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> {t('group.deleteGroup')}
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsGroupModalOpen(false);
+                      setEditingGroupId(null);
+                    }}
+                    className="px-3.5 py-1.5 text-xs text-neutral-400 hover:bg-neutral-200 dark:hover:bg-white/[0.06] rounded-xl cursor-pointer"
+                  >
+                    {t('group.cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!groupTitle.trim() || selectedGroupBotIds.length === 0}
+                    className="px-4 py-1.5 text-xs bg-blue-600 hover:bg-blue-500 disabled:opacity-30 text-white font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  >
+                    <Check className="w-3.5 h-3.5" />{' '}
+                    {editingGroupId ? t('group.saveGroup') : t('group.createGroup')}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

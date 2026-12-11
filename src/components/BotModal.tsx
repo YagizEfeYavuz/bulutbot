@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Bot, AvatarShape, AvatarColor, AvatarExpression, ThemeMode, SystemAccessMode } from '../types';
+import { Bot, AvatarShape, AvatarColor, AvatarExpression, ThemeMode, SystemAccessMode, ApiKeyConfig, EffortLevel } from '../types';
+import { ApiService } from '../services/apiService';
 import { AvatarRenderer } from './AvatarRenderer';
 import { SHAPES_STUDIO, EXPRESSIONS_STUDIO, COLORS_STUDIO, ONBOARDING_TEMPLATES } from './OnboardingModal';
 import { useTranslation } from '../i18n/I18nContext';
@@ -20,6 +21,7 @@ import {
 interface BotModalProps {
   isOpen: boolean;
   botToEdit?: Bot | null;
+  apiKeys?: ApiKeyConfig[];
   themeMode?: ThemeMode;
   onClose: () => void;
   onSave: (botData: Omit<Bot, 'id'>, id?: string) => void;
@@ -29,6 +31,7 @@ interface BotModalProps {
 export const BotModal: React.FC<BotModalProps> = ({
   isOpen,
   botToEdit,
+  apiKeys = [],
   themeMode = 'dark',
   onClose,
   onSave,
@@ -44,6 +47,12 @@ export const BotModal: React.FC<BotModalProps> = ({
   const [avatarColor, setAvatarColor] = useState<AvatarColor>('black');
   const [avatarExpression, setAvatarExpression] = useState<AvatarExpression>('neutral');
   const [modelId, setModelId] = useState('gemini-3.8-flash');
+  const [backend, setBackend] = useState<'api' | 'agy' | 'local'>('api');
+  const [apiKeyId, setApiKeyId] = useState<string>('');
+  const [effort, setEffort] = useState<EffortLevel>('medium');
+  const [agyModels, setAgyModels] = useState<{ id: string; name: string }[]>([]);
+  const [fetchedModels, setFetchedModels] = useState<{ id: string; name: string }[]>([]);
+  const [isFetchingModels, setIsFetchingModels] = useState(false);
   const [systemAccessMode, setSystemAccessMode] = useState<SystemAccessMode>('full_access');
   const [exporting, setExporting] = useState(false);
 
@@ -66,6 +75,9 @@ export const BotModal: React.FC<BotModalProps> = ({
       setAvatarColor(botToEdit.avatarColor);
       setAvatarExpression(botToEdit.avatarExpression || 'neutral');
       setModelId(botToEdit.modelId);
+      setBackend(botToEdit.backend || 'api');
+      setApiKeyId(botToEdit.apiKeyId || '');
+      setEffort(botToEdit.effort || 'medium');
       setSystemAccessMode(botToEdit.systemAccessMode || 'full_access');
     } else {
       setName(t('bot.defaultBotName'));
@@ -75,9 +87,20 @@ export const BotModal: React.FC<BotModalProps> = ({
       setAvatarColor('black');
       setAvatarExpression('neutral');
       setModelId('gemini-3.8-flash');
+      setBackend('api');
+      setApiKeyId('');
+      setEffort('medium');
       setSystemAccessMode('full_access');
     }
   }, [botToEdit, isOpen]);
+
+  useEffect(() => {
+    if (isOpen && backend === 'agy' && agyModels.length === 0) {
+      ApiService.fetchAgyModels()
+        .then((list) => setAgyModels(list.map((m) => ({ id: m.id, name: m.name }))))
+        .catch(() => {});
+    }
+  }, [isOpen, backend, agyModels.length]);
 
   if (!isOpen) return null;
 
@@ -126,6 +149,9 @@ export const BotModal: React.FC<BotModalProps> = ({
         avatarColor,
         avatarExpression,
         modelId,
+        backend,
+        apiKeyId: (backend === 'api' || backend === 'local') && apiKeyId ? apiKeyId : undefined,
+        effort,
         systemAccessMode,
         tools: { github: true, terminal: true, mail: true, webSearch: true, composio: true }
       },
@@ -140,7 +166,7 @@ export const BotModal: React.FC<BotModalProps> = ({
         isDark ? 'bg-[#090a10] text-neutral-100' : 'bg-[#fcfcfd] text-slate-900'
       }`}
     >
-      {/* 1. Sol Yüzen Menü (FareBot Konsol Dock) */}
+      {/* 1. Sol Yüzen Menü (BulutBot Konsol Dock) */}
       <div
         className={`absolute left-6 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-3 p-2 rounded-2xl transition-all duration-300 ${
           isDark
@@ -438,11 +464,166 @@ export const BotModal: React.FC<BotModalProps> = ({
               </button>
             </div>
 
+            {/* Çalışma Motoru (API / Antigravity / Yerel Model ayrı satırda) */}
+            <div>
+              <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-neutral-300' : 'text-slate-600'}`}>
+                Çalışma Motoru (Backend)
+              </label>
+              <div className="grid grid-cols-2 gap-2 mb-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBackend('api');
+                    setFetchedModels([]);
+                  }}
+                  className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                    backend === 'api'
+                      ? 'bg-blue-600 border-blue-500 text-white'
+                      : isDark
+                      ? 'bg-[#181a28] border-white/10 text-neutral-300'
+                      : 'bg-slate-50 border-slate-200 text-slate-700'
+                  }`}
+                >
+                  Bulut API (Gemini / GPT / Claude / Nvidia)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBackend('agy');
+                    if (!modelId || modelId === 'gemini-3.8-flash') {
+                      setModelId('gemini-4-hydrogen-medium');
+                    }
+                  }}
+                  className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                    backend === 'agy'
+                      ? 'bg-purple-600 border-purple-500 text-white'
+                      : isDark
+                      ? 'bg-[#181a28] border-white/10 text-neutral-300'
+                      : 'bg-slate-50 border-slate-200 text-slate-700'
+                  }`}
+                >
+                  Antigravity CLI (agy)
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setBackend('local');
+                  setFetchedModels([]);
+                  if (!modelId || modelId.startsWith('gemini')) {
+                    setModelId('llama3:latest');
+                  }
+                }}
+                className={`w-full py-2 px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                  backend === 'local'
+                    ? 'bg-emerald-600 border-emerald-500 text-white'
+                    : isDark
+                    ? 'bg-[#181a28] border-white/10 text-neutral-300 hover:border-white/20'
+                    : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                Yerel Model (Ollama / LM Studio)
+              </button>
+            </div>
+
+            {/* API / Yerel Bağlantı Seçimi */}
+            {(backend === 'api' || backend === 'local') && (() => {
+              const filteredKeys = apiKeys.filter((k) =>
+                backend === 'local'
+                  ? k.provider === 'ollama' || k.provider === 'lmstudio'
+                  : k.provider !== 'ollama' && k.provider !== 'lmstudio' && k.provider !== 'agy'
+              );
+              const selectedKeyObj =
+                filteredKeys.find((k) => k.id === apiKeyId) || filteredKeys[0];
+
+              return (
+                <div>
+                  <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-neutral-300' : 'text-slate-600'}`}>
+                    {backend === 'local' ? 'Yerel Sunucu (Ollama / LM Studio)' : 'API Sağlayıcı / Anahtar (Çoklu Havuz)'}
+                  </label>
+                  <select
+                    value={apiKeyId}
+                    onChange={(e) => {
+                      setApiKeyId(e.target.value);
+                      setFetchedModels([]);
+                    }}
+                    className={`w-full rounded-xl px-3 py-2 text-xs outline-none border transition-colors ${
+                      isDark
+                        ? 'bg-[#181a28] border-white/10 text-white focus:border-blue-500'
+                        : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-slate-800'
+                    }`}
+                  >
+                    <option value="">
+                      {backend === 'local'
+                        ? 'Varsayılan Yerel Ollama (http://localhost:11434)'
+                        : 'Otomatik (Varsayılan / Failover Havuzu)'}
+                    </option>
+                    {filteredKeys.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.name} ({k.provider})
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    disabled={isFetchingModels}
+                    onClick={async () => {
+                      setIsFetchingModels(true);
+                      try {
+                        const targetProvider = selectedKeyObj?.provider || (backend === 'local' ? 'ollama' : 'gemini');
+                        const list = await ApiService.fetchProviderModels(
+                          targetProvider,
+                          selectedKeyObj?.key || '',
+                          selectedKeyObj?.endpoint
+                        );
+                        setFetchedModels(list.map((m) => ({ id: m.id, name: m.name || m.id })));
+                      } catch {
+                        setFetchedModels([]);
+                      } finally {
+                        setIsFetchingModels(false);
+                      }
+                    }}
+                    className="mt-1.5 text-[11px] text-blue-400 hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {isFetchingModels ? 'Modeller çekiliyor...' : 'Güncel modelleri internetten/sunucudan çek'}
+                  </button>
+                </div>
+              );
+            })()}
+
             {/* Model Seçimi */}
             <div>
               <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-neutral-300' : 'text-slate-600'}`}>
                 {t('bot.aiModel')}
               </label>
+              {((backend === 'agy' && agyModels.length > 0) || (backend !== 'agy' && fetchedModels.length > 0)) && (
+                <select
+                  value={(backend === 'agy' ? agyModels : fetchedModels).some((m) => m.id === modelId) ? modelId : ''}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      const nextModel = e.target.value;
+                      setModelId(nextModel);
+                      const opts = ApiService.getEffortOptionsForModel(nextModel, backend);
+                      if (!opts.some((o) => o.id === effort)) {
+                        setEffort(opts[0].id);
+                      }
+                    }
+                  }}
+                  className={`w-full rounded-xl px-3 py-2 text-xs mb-2 outline-none border transition-colors ${
+                    isDark
+                      ? 'bg-[#181a28] border-white/10 text-white focus:border-purple-500'
+                      : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-slate-800'
+                  }`}
+                >
+                  <option value="">Canlı model listesinden seç...</option>
+                  {(backend === 'agy' ? agyModels : fetchedModels).map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.id})
+                    </option>
+                  ))}
+                </select>
+              )}
               <input
                 type="text"
                 value={modelId}
@@ -455,6 +636,38 @@ export const BotModal: React.FC<BotModalProps> = ({
                 }`}
               />
             </div>
+
+            {/* Modele Göre Dinamik Efor / Thinking Seçimi */}
+            {(() => {
+              const selectedKey = apiKeys.find((k) => k.id === apiKeyId);
+              const effortOpts = ApiService.getEffortOptionsForModel(modelId, selectedKey?.provider || backend);
+              const gridCols = effortOpts.length === 2 ? 'grid-cols-2' : 'grid-cols-5';
+              return (
+                <div>
+                  <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-neutral-300' : 'text-slate-600'}`}>
+                    Model Efor / Düşünme Modu
+                  </label>
+                  <div className={`grid ${gridCols} gap-1.5`}>
+                    {effortOpts.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setEffort(opt.id)}
+                        className={`py-1.5 rounded-lg text-[11px] font-bold uppercase border transition-colors cursor-pointer ${
+                          effort === opt.id
+                            ? 'bg-emerald-600 border-emerald-500 text-white'
+                            : isDark
+                            ? 'bg-[#181a28] border-white/10 text-neutral-400 hover:text-white'
+                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Sistem Prompt */}
             <div>

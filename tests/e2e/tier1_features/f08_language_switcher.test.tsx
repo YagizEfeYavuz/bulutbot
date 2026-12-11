@@ -81,7 +81,7 @@ describe('Feature 8 (Tier 1): Persistent Language Switcher', () => {
     expect(screen.getByTestId('modal-title')).toHaveTextContent('Ayarlar, Composio & Model Yönetimi');
   });
 
-  it('TC-F08-05: User selection persists to localStorage.farebot_language', () => {
+  it('TC-F08-05: User selection persists to localStorage.bulutbot_language', () => {
     const { result } = renderHook(() => useTranslation(), {
       wrapper: ({ children }) => <I18nProvider initialLanguage="tr">{children}</I18nProvider>
     });
@@ -90,12 +90,12 @@ describe('Feature 8 (Tier 1): Persistent Language Switcher', () => {
       result.current.setLanguage('en');
     });
 
-    expect(mockStorage.getItem('farebot_language')).toBe('en');
+    expect(mockStorage.getItem('bulutbot_language')).toBe('en');
 
     act(() => {
       result.current.setLanguage('tr');
     });
 
-    expect(mockStorage.getItem('farebot_language')).toBe('tr');
+    expect(mockStorage.getItem('bulutbot_language')).toBe('tr');
   });
 });

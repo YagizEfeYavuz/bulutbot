@@ -7,10 +7,10 @@ export type AvatarShape =
   | 'hexagon'   // Altıgen form
   | 'cloud'     // Bulut formu
   | 'droplet'   // Su damlası formu
-  | 'star'      // Yıldız formu (FareBot Özgün)
-  | 'diamond'   // Elmas formu (FareBot Özgün)
-  | 'shield'    // Kalkan formu (FareBot Özgün)
-  | 'chip'      // Mikroçip formu (FareBot Özgün)
+  | 'star'      // Yıldız formu (BulutBot Özgün)
+  | 'diamond'   // Elmas formu (BulutBot Özgün)
+  | 'shield'    // Kalkan formu (BulutBot Özgün)
+  | 'chip'      // Mikroçip formu (BulutBot Özgün)
   | 'bubble';   // Geriye dönük uyumluluk
 
 export type AvatarExpression =
@@ -50,7 +50,9 @@ export type AvatarColor =
 
 export type ThemeMode = 'dark' | 'light';
 
-export type ApiProvider = 'gemini' | 'openai' | 'groq' | 'openrouter' | 'github' | 'mail' | 'composio' | 'ollama';
+export type ApiProvider = 'gemini' | 'openai' | 'anthropic' | 'nvidia' | 'groq' | 'openrouter' | 'github' | 'mail' | 'composio' | 'ollama' | 'lmstudio' | 'agy';
+
+export type EffortLevel = 'default' | 'thinking' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export interface ApiKeyConfig {
   id: string;
@@ -72,6 +74,8 @@ export interface Bot {
   avatarExpression?: AvatarExpression;
   modelId: string;
   apiKeyId?: string;
+  backend?: 'api' | 'agy' | 'local';
+  effort?: EffortLevel;
   systemAccessMode?: SystemAccessMode;
   tools?: {
     github: boolean;
@@ -116,6 +120,7 @@ export interface Message {
   };
   content: string;
   timestamp: number;
+  isStreaming?: boolean;
   toolCalls?: ToolCall[];
   attachedImages?: AttachedImage[];
 }
@@ -125,6 +130,9 @@ export interface Conversation {
   title: string;
   isGroup: boolean;
   participantBotIds: string[];
+  managerBotId?: string;
+  workspacePath?: string;
+  botSessionIds?: Record<string, string>;
   createdAt: number;
   updatedAt: number;
 }
@@ -207,7 +215,55 @@ export interface SystemInfo {
   error?: string;
 }
 
-export interface FarebotAPI {
+export interface UpdateStatusPayload {
+  status: 'idle' | 'checking' | 'available' | 'up-to-date' | 'downloading' | 'downloaded' | 'error';
+  version?: string;
+  percent?: number;
+  message?: string;
+}
+
+export interface AgyRunTurnOptions {
+  prompt: string;
+  cwd?: string;
+  model?: string;
+  effort?: EffortLevel;
+  conversationId?: string;
+  mode?: 'auto' | 'accept-edits' | 'plan';
+  fullAccess?: boolean;
+}
+
+export interface AgyRunTurnResult {
+  success: boolean;
+  conversationId?: string;
+  response?: string;
+  status?: string;
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+    thinking_tokens?: number;
+    cache_read_tokens?: number;
+    total_tokens?: number;
+  } | null;
+  stderr?: string;
+  error?: string;
+}
+
+export interface AgyUsageBucket {
+  id: string;
+  name: string;
+  description?: string;
+  window: string;
+  remaining_fraction: number;
+  reset_time?: string;
+}
+
+export interface AgyUsageGroup {
+  name: string;
+  description?: string;
+  buckets: AgyUsageBucket[];
+}
+
+export interface BulutbotAPI {
   platform: string;
   version: string;
   execCommand: (command: string, cwd?: string) => Promise<{
@@ -217,14 +273,30 @@ export interface FarebotAPI {
     stderr: string;
     cwd: string;
   }>;
-  readFile: (filePath: string) => Promise<{ success: boolean; content?: string; error?: string }>;
-  writeFile: (filePath: string, content: string) => Promise<{ success: boolean; error?: string }>;
+  mcpCall?: (
+    server: {
+      transport: string;
+      url?: string;
+      command?: string;
+      args?: string[];
+      headers?: Record<string, string>;
+    },
+    method: 'tools/list' | 'tools/call',
+    params?: Record<string, unknown>
+  ) => Promise<{ success: boolean; result?: any; error?: string }>;
   getSystemInfo: () => Promise<SystemInfo>;
   getLocale: () => Promise<string>;
   getSystemLocale?: () => Promise<string>;
+  selectDirectory?: () => Promise<{ success: boolean; canceled?: boolean; path?: string }>;
+  agyListModels?: () => Promise<{ success: boolean; models: { id: string; name: string }[]; error?: string }>;
+  agyGetUsage?: () => Promise<{ success: boolean; groups: AgyUsageGroup[]; error?: string }>;
+  agyRunTurn?: (options: AgyRunTurnOptions) => Promise<AgyRunTurnResult>;
   windowMinimize: () => Promise<void>;
   windowMaximize: () => Promise<void>;
   windowClose: () => Promise<void>;
+  checkForUpdates?: () => Promise<{ success: boolean; devMode?: boolean; currentVersion?: string; version?: string; message?: string }>;
+  downloadUpdate?: () => Promise<{ success: boolean; message?: string }>;
+  installUpdate?: () => Promise<{ success: boolean }>;
+  onUpdateStatus?: (callback: (data: UpdateStatusPayload) => void) => () => void;
 }
 
-export type BulutbotAPI = FarebotAPI;

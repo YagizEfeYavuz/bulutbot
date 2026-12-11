@@ -17,24 +17,24 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   const isLight = themeMode === 'light';
 
   const handleMinimize = async () => {
-    if (typeof window !== 'undefined' && window.farebotAPI?.windowMinimize) {
-      await window.farebotAPI.windowMinimize();
+    if (typeof window !== 'undefined' && window.bulutbotAPI?.windowMinimize) {
+      await window.bulutbotAPI.windowMinimize();
     } else {
       await SystemService.windowMinimize();
     }
   };
 
   const handleMaximize = async () => {
-    if (typeof window !== 'undefined' && window.farebotAPI?.windowMaximize) {
-      await window.farebotAPI.windowMaximize();
+    if (typeof window !== 'undefined' && window.bulutbotAPI?.windowMaximize) {
+      await window.bulutbotAPI.windowMaximize();
     } else {
       await SystemService.windowMaximize();
     }
   };
 
   const handleClose = async () => {
-    if (typeof window !== 'undefined' && window.farebotAPI?.windowClose) {
-      await window.farebotAPI.windowClose();
+    if (typeof window !== 'undefined' && window.bulutbotAPI?.windowClose) {
+      await window.bulutbotAPI.windowClose();
     } else {
       await SystemService.windowClose();
     }

@@ -14,7 +14,8 @@ import {
   Sun,
   Moon,
   X,
-  MessageSquare
+  MessageSquare,
+  Trash2
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -32,6 +33,8 @@ interface SidebarProps {
   onToggleTheme: () => void;
   onOpenNewBotModal: () => void;
   onOpenNewGroupModal: () => void;
+  onEditGroup?: (conversation: Conversation) => void;
+  onDeleteGroup?: (conversation: Conversation) => void;
   onOpenSettingsModal: () => void;
   onEditBot: (bot: Bot) => void;
 }
@@ -51,15 +54,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleTheme,
   onOpenNewBotModal,
   onOpenNewGroupModal,
+  onEditGroup,
+  onDeleteGroup,
   onOpenSettingsModal,
   onEditBot
 }) => {
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'bots' | 'groups'>('all');
 
   const isLight = themeMode === 'light';
   const groupConvs = conversations.filter((c) => c.isGroup);
+  const filteredGroups = groupConvs.filter((g) =>
+    g.title.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   // Arama filtrelemesi
   const filteredBots = bots.filter(
@@ -220,9 +229,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
       </div>
 
+      {/* Kategori Geçişi: Tümü / AI'lar / Gruplar */}
+      <div className="px-3.5 pt-1.5 pb-1">
+        <div className={`grid grid-cols-3 gap-1 p-1 rounded-xl border ${isLight ? 'bg-neutral-200/60 border-neutral-200' : 'bg-white/[0.03] border-white/[0.06]'}`}>
+          {([
+            { id: 'all', label: 'Tümü' },
+            { id: 'bots', label: `AI'lar (${filteredBots.length})` },
+            { id: 'groups', label: `Gruplar (${filteredGroups.length})` }
+          ] as const).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setCategoryFilter(tab.id)}
+              className={`py-1 px-1.5 rounded-lg text-[10px] font-semibold transition-all cursor-pointer truncate ${
+                categoryFilter === tab.id
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : isLight
+                  ? 'text-neutral-600 hover:text-neutral-900'
+                  : 'text-neutral-400 hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Bot Listesi & Gruplar */}
       <div className="flex-1 overflow-y-auto px-2 py-2 space-y-4">
         {/* Botlar Başlığı ve Listesi */}
+        {categoryFilter !== 'groups' && (
         <div className="px-1.5">
           <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-400 uppercase tracking-wider mb-2 px-1">
             <span>{t('sidebar.botsCount', { count: filteredBots.length })}</span>
@@ -309,11 +345,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
         </div>
+        )}
 
-        {/* Grup Sohbetleri */}
-        <div className="px-1.5 pt-2 border-t border-white/[0.04]">
+        {/* Grup Sohbetleri (Tümü modunda altta kalır, Gruplar sekmesinde üstte görünür) */}
+        {categoryFilter !== 'bots' && (
+        <div className={`px-1.5 ${categoryFilter === 'all' ? 'pt-2 border-t border-white/[0.04]' : ''}`}>
           <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-400 uppercase tracking-wider mb-2 px-1">
-            <span>{t('sidebar.groupChatsCount', { count: groupConvs.length })}</span>
+            <span>{t('sidebar.groupChatsCount', { count: filteredGroups.length })}</span>
             <button
               onClick={onOpenNewGroupModal}
               className="text-neutral-400 hover:text-blue-500 p-0.5 cursor-pointer"
@@ -323,7 +361,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           </div>
 
-          {groupConvs.length === 0 ? (
+          {filteredGroups.length === 0 ? (
             <div className={`p-3 rounded-2xl border text-center border-dashed my-1 ${isLight ? 'border-neutral-300' : 'border-white/10'}`}>
               <p className="text-[10px] text-neutral-400">
                 {t('sidebar.noGroupsYet')}
@@ -339,13 +377,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           ) : (
             <div className="space-y-1">
-              {groupConvs.map((g) => {
+              {filteredGroups.map((g) => {
                 const isSelected = activeConversationId === g.id && !isMailboxActive;
                 return (
-                  <button
+                  <div
                     key={g.id}
                     onClick={() => onSelectConversation(g.id)}
-                    className={`w-full text-left p-2.5 rounded-2xl flex items-center gap-2.5 transition-all text-xs cursor-pointer ${
+                    className={`group relative w-full text-left p-2.5 rounded-2xl flex items-center gap-2.5 transition-all text-xs cursor-pointer ${
                       isSelected
                         ? 'bg-blue-600 text-white font-medium shadow-sm'
                         : isLight
@@ -353,14 +391,60 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         : 'text-neutral-400 hover:bg-white/[0.03] hover:text-neutral-200'
                     }`}
                   >
-                    <Users className="w-4 h-4 text-purple-400 shrink-0" />
-                    <span className="truncate flex-1">{g.title}</span>
-                  </button>
+                    <Users className={`w-4 h-4 shrink-0 ${isSelected ? 'text-white' : 'text-purple-400'}`} />
+                    <div className="min-w-0 flex-1">
+                      <span className="truncate block">{g.title}</span>
+                      <span className={`text-[10px] block truncate ${isSelected ? 'text-blue-100/80' : 'text-neutral-500'}`}>
+                        {g.participantBotIds.length} AI
+                      </span>
+                    </div>
+                    {(onEditGroup || onDeleteGroup) && (
+                      <div className="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 transition-opacity shrink-0">
+                        {onEditGroup && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditGroup(g);
+                            }}
+                            className={`p-1 rounded-lg transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'hover:bg-white/20 text-white'
+                                : 'hover:bg-black/20 dark:hover:bg-white/10 text-neutral-400 hover:text-white'
+                            }`}
+                            title={t('group.editGroup')}
+                            aria-label={t('group.editGroup')}
+                          >
+                            <MoreHorizontal className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {onDeleteGroup && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteGroup(g);
+                            }}
+                            className={`p-1 rounded-lg transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'hover:bg-red-500/40 text-white'
+                                : 'hover:bg-red-500/15 text-neutral-400 hover:text-red-400'
+                            }`}
+                            title={t('group.deleteGroup')}
+                            aria-label={t('group.deleteGroup')}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Alt Profil & Ayarlar */}

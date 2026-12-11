@@ -20,7 +20,7 @@ describe('Tier 3 Interaction TC-X06: F01 (Safe Store) + F08 (Language Switcher)'
       firstBoot.current.setLanguage('en');
     });
 
-    expect(mockStorage.getItem('farebot_language')).toBe('en');
+    expect(mockStorage.getItem('bulutbot_language')).toBe('en');
 
     // 3. Cold boot simulation: OS locale is still tr-TR, but user preference exists in storage
     const coldBootResolvedLang = resolveInitialLanguage();

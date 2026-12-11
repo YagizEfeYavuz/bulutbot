@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useFareStore } from '../../../src/store/useFareStore';
+import { useBulutStore } from '../../../src/store/useBulutStore';
 import { mockStorage } from '../harness/mockStorage';
 import { Bot, Message } from '../../../src/types';
 
@@ -25,11 +25,11 @@ describe('Tier 3 Interaction TC-X07: F12 (Bot Management) + F13 (Tool Safeguards
     };
 
     mockStorage.seed({
-      farebot_bots: [customBot],
-      farebot_system_access_mode: 'permission_required'
+      bulutbot_bots: [customBot],
+      bulutbot_system_access_mode: 'permission_required'
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
     expect(result.current.systemAccessMode).toBe('permission_required');
 
     const createdBot = result.current.bots.find(b => b.id === 'bot-guarded');

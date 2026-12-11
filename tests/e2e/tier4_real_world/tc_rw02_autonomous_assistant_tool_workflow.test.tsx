@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useFareStore } from '../../../src/store/useFareStore';
+import { useBulutStore } from '../../../src/store/useBulutStore';
 import { mockIpc } from '../harness/mockIpc';
 import { mockStorage } from '../harness/mockStorage';
 import { Bot, Message } from '../../../src/types';
@@ -47,8 +47,8 @@ describe('Tier 4 Real-World Scenario 2: Autonomous Assistant Creation & System T
     };
 
     mockStorage.seed({
-      farebot_bots: [customBot],
-      farebot_conversations: [
+      bulutbot_bots: [customBot],
+      bulutbot_conversations: [
         {
           id: 'dm-bot-defender',
           title: 'Sistem Bekçisi',
@@ -58,13 +58,13 @@ describe('Tier 4 Real-World Scenario 2: Autonomous Assistant Creation & System T
           updatedAt: Date.now()
         }
       ],
-      farebot_messages: {
+      bulutbot_messages: {
         'dm-bot-defender': [toolMsg]
       },
-      farebot_system_access_mode: 'permission_required'
+      bulutbot_system_access_mode: 'permission_required'
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     expect(result.current.bots[0].name).toBe('Sistem Bekçisi');
     expect(result.current.bots[0].avatarShape).toBe('shield');

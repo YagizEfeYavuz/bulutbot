@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useFareStore } from '../../../src/store/useFareStore';
+import { useBulutStore } from '../../../src/store/useBulutStore';
 import { mockStorage } from '../harness/mockStorage';
 import { mockIpc } from '../harness/mockIpc';
 import { Message, ToolCall } from '../../../src/types';
@@ -10,13 +10,13 @@ describe('Feature 13 (Tier 1): Tool Execution Feedback & Safeguards', () => {
     const toolCall: ToolCall = {
       id: 'tool-test-1',
       name: 'run_command',
-      params: { command: 'echo "FareBot Test"' },
+      params: { command: 'echo "BulutBot Test"' },
       status: 'pending'
     };
 
     expect(toolCall.status).toBe('pending');
     expect(toolCall.name).toBe('run_command');
-    expect(toolCall.params.command).toBe('echo "FareBot Test"');
+    expect(toolCall.params.command).toBe('echo "BulutBot Test"');
   });
 
   it('TC-F13-02: Message toolCalls array properly holds pending tool executions', () => {
@@ -39,10 +39,10 @@ describe('Feature 13 (Tier 1): Tool Execution Feedback & Safeguards', () => {
     };
 
     mockStorage.seed({
-      farebot_messages: { 'dm-bot-1': [testMsg] }
+      bulutbot_messages: { 'dm-bot-1': [testMsg] }
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
     const messages = result.current.messages;
     expect(messages.length).toBe(1);
     expect(messages[0].toolCalls).toBeDefined();
@@ -76,10 +76,10 @@ describe('Feature 13 (Tier 1): Tool Execution Feedback & Safeguards', () => {
     };
 
     mockStorage.seed({
-      farebot_messages: { 'dm-bot-1': [testMsg] }
+      bulutbot_messages: { 'dm-bot-1': [testMsg] }
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     await act(async () => {
       await result.current.resolveToolCall('msg-uptime', 'tool-uptime', true);
@@ -110,10 +110,10 @@ describe('Feature 13 (Tier 1): Tool Execution Feedback & Safeguards', () => {
     };
 
     mockStorage.seed({
-      farebot_messages: { 'dm-bot-1': [testMsg] }
+      bulutbot_messages: { 'dm-bot-1': [testMsg] }
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     await act(async () => {
       await result.current.resolveToolCall('msg-reject', 'tool-danger', false);
@@ -125,7 +125,7 @@ describe('Feature 13 (Tier 1): Tool Execution Feedback & Safeguards', () => {
   });
 
   it('TC-F13-05: SystemAccessMode toggles between permission_required and full_access', () => {
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     expect(result.current.systemAccessMode).toBe('permission_required');
 
@@ -134,6 +134,6 @@ describe('Feature 13 (Tier 1): Tool Execution Feedback & Safeguards', () => {
     });
 
     expect(result.current.systemAccessMode).toBe('full_access');
-    expect(mockStorage.getItem('farebot_system_access_mode')).toBe('full_access');
+    expect(mockStorage.getItem('bulutbot_system_access_mode')).toBe('full_access');
   });
 });

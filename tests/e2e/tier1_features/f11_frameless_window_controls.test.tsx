@@ -12,7 +12,7 @@ const FramelessTitleBar: React.FC = () => {
       data-app-region="drag"
     >
       <div className="flex items-center gap-2">
-        <span className="font-bold text-sm">FareBot</span>
+        <span className="font-bold text-sm">BulutBot</span>
       </div>
       <div
         data-testid="window-controls-container"
@@ -49,7 +49,7 @@ describe('Feature 11 (Tier 1): Frameless Window Controls', () => {
   it('TC-F11-01: TitleBar component mounts and displays application branding', () => {
     render(<FramelessTitleBar />);
     expect(screen.getByTestId('frameless-titlebar')).toBeInTheDocument();
-    expect(screen.getByText('FareBot')).toBeInTheDocument();
+    expect(screen.getByText('BulutBot')).toBeInTheDocument();
   });
 
   it('TC-F11-02: Clicking Minimize button invokes windowMinimize IPC call', async () => {

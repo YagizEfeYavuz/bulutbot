@@ -18,7 +18,7 @@ const LocaleConsumerApp: React.FC = () => {
 
 describe('Tier 3 Interaction TC-X03: F05 (i18n Engine) + F07 (Auto-Detect) + F09 (Document Sync)', () => {
   it('TC-X03: Full dynamic locale lifecycle syncs language state and document attributes', () => {
-    mockStorage.removeItem('farebot_language');
+    mockStorage.removeItem('bulutbot_language');
 
     render(
       <I18nProvider initialLanguage="tr">
@@ -36,6 +36,6 @@ describe('Tier 3 Interaction TC-X03: F05 (i18n Engine) + F07 (Auto-Detect) + F09
     expect(screen.getByTestId('current-lang')).toHaveTextContent('en');
     expect(document.documentElement.lang).toBe('en');
     expect(document.title).toContain('Multi-Agent Command Center');
-    expect(mockStorage.getItem('farebot_language')).toBe('en');
+    expect(mockStorage.getItem('bulutbot_language')).toBe('en');
   });
 });

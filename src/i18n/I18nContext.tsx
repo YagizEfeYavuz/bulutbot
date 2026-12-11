@@ -10,7 +10,7 @@ export interface I18nContextValue {
   t: (key: string, params?: Record<string, string | number>) => string;
 }
 
-const LOCAL_STORAGE_KEY = 'farebot_language';
+const LOCAL_STORAGE_KEY = 'bulutbot_language';
 
 const dictionaries: Record<SupportedLanguage, TranslationDictionary> = {
   tr,
@@ -144,8 +144,8 @@ export const I18nProvider: React.FC<I18nProviderProps> = ({ children, initialLan
       }
     })();
 
-    if (!hasStored && (window as any).farebotAPI?.getLocale) {
-      (window as any).farebotAPI
+    if (!hasStored && (window as any).bulutbotAPI?.getLocale) {
+      (window as any).bulutbotAPI
         .getLocale()
         .then((osLocale: string) => {
           if (osLocale && typeof osLocale === 'string') {

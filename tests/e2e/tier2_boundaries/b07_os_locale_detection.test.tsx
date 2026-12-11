@@ -8,7 +8,7 @@ import { SystemService } from '../../../src/services/systemService';
 
 describe('Feature 7 (Tier 2): OS Locale Auto-Detection Boundary Cases', () => {
   it('TC-B07-01: Empty navigator.language string defaults safely to en', () => {
-    mockStorage.removeItem('farebot_language');
+    mockStorage.removeItem('bulutbot_language');
     const originalNavigator = window.navigator;
 
     Object.defineProperty(window, 'navigator', {
@@ -27,17 +27,17 @@ describe('Feature 7 (Tier 2): OS Locale Auto-Detection Boundary Cases', () => {
   });
 
   it('TC-B07-02: IPC getLocale failure or rejection falls back gracefully', async () => {
-    const origGetLocale = window.farebotAPI.getLocale;
-    window.farebotAPI.getLocale = vi.fn().mockRejectedValue(new Error('IPC Bridge Offline'));
+    const origGetLocale = window.bulutbotAPI.getLocale;
+    window.bulutbotAPI.getLocale = vi.fn().mockRejectedValue(new Error('IPC Bridge Offline'));
 
     const fallbackLocale = await SystemService.getLocale();
     expect(fallbackLocale.toLowerCase()).toMatch(/^en|^tr/);
 
-    window.farebotAPI.getLocale = origGetLocale;
+    window.bulutbotAPI.getLocale = origGetLocale;
   });
 
   it('TC-B07-03: Mixed-case locale string TR_tr resolves correctly to Turkish', () => {
-    mockStorage.removeItem('farebot_language');
+    mockStorage.removeItem('bulutbot_language');
     const originalNavigator = window.navigator;
 
     Object.defineProperty(window, 'navigator', {
@@ -56,7 +56,7 @@ describe('Feature 7 (Tier 2): OS Locale Auto-Detection Boundary Cases', () => {
   });
 
   it('TC-B07-04: Ambiguous language subtag trc does not falsely map to Turkish', () => {
-    mockStorage.removeItem('farebot_language');
+    mockStorage.removeItem('bulutbot_language');
     const originalNavigator = window.navigator;
 
     Object.defineProperty(window, 'navigator', {
@@ -75,7 +75,7 @@ describe('Feature 7 (Tier 2): OS Locale Auto-Detection Boundary Cases', () => {
   });
 
   it('TC-B07-05: Explicit user preference in storage overrides OS locale detection', () => {
-    mockStorage.setItem('farebot_language', 'en');
+    mockStorage.setItem('bulutbot_language', 'en');
     mockIpc.setLocale('tr-TR');
 
     const { result } = renderHook(() => useTranslation(), {

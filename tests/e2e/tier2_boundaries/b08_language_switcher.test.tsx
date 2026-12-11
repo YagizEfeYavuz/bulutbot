@@ -28,7 +28,7 @@ const FormWithLanguageSwitcher: React.FC = () => {
 
 describe('Feature 8 (Tier 2): Language Switcher Edge & Boundary Cases', () => {
   it('TC-B08-01: Corrupted language string in storage defaults to en or auto-detect', () => {
-    mockStorage.setItem('farebot_language', 'invalid_unsupported_language_string');
+    mockStorage.setItem('bulutbot_language', 'invalid_unsupported_language_string');
 
     const detected = resolveInitialLanguage();
     expect(['tr', 'en']).toContain(detected);
@@ -79,7 +79,7 @@ describe('Feature 8 (Tier 2): Language Switcher Edge & Boundary Cases', () => {
     });
 
     expect(result.current.language).toBe('en');
-    expect(mockStorage.getItem('farebot_language')).toBe('en');
+    expect(mockStorage.getItem('bulutbot_language')).toBe('en');
   });
 
   it('TC-B08-05: Switching language preserves form input state and uncommitted edits', () => {

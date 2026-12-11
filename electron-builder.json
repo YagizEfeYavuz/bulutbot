@@ -7,6 +7,13 @@
   "directories": {
     "output": "release"
   },
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "YagizEfe-dev",
+      "repo": "bulutbot"
+    }
+  ],
   "files": [
     "dist/**/*",
     "electron/**/*",
@@ -57,6 +64,7 @@
       }
     ],
     "category": "Utility",
+    "maintainer": "Yağız Efe <yagiz@bulutbot.local>",
     "synopsis": "BulutBot - Çoklu Ajan Komuta Merkezi"
   }
 }

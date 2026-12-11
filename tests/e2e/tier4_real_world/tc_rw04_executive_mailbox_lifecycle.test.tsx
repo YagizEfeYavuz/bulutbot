@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useFareStore } from '../../../src/store/useFareStore';
+import { useBulutStore } from '../../../src/store/useBulutStore';
 import { I18nProvider, useTranslation } from '../../../src/i18n/I18nContext';
 import { mockStorage } from '../harness/mockStorage';
 import { Bot } from '../../../src/types';
@@ -20,11 +20,11 @@ describe('Tier 4 Real-World Scenario 4: Executive Mailbox & Inter-Bot Correspond
     };
 
     mockStorage.seed({
-      farebot_bots: [customBot],
-      farebot_username: 'Yağız'
+      bulutbot_bots: [customBot],
+      bulutbot_username: 'Yağız'
     });
 
-    const { result } = renderHook(() => useFareStore());
+    const { result } = renderHook(() => useBulutStore());
 
     // 1. Check initial mail inbox has messages
     expect(result.current.mailMessages).toBeDefined();
