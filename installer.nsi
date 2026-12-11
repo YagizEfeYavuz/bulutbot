@@ -1,8 +1,17 @@
 Unicode true
 !include "MUI2.nsh"
+!include "LogicLib.nsh"
+!include "FileFunc.nsh"
+!insertmacro GetOptions
+
+; Sürüm package.json ile aynı olmalı (tests/e2e/tier1_features/f14_packaging.test.ts doğrular).
+; Farklı bir sürüm için: makensis -DVERSION=x.y.z installer.nsi
+!ifndef VERSION
+  !define VERSION "1.1.0"
+!endif
 
 Name "BulutBot"
-OutFile "release\BulutBot_Kurulum_1.0.0.exe"
+OutFile "release\BulutBot_Kurulum_${VERSION}.exe"
 InstallDir "$LOCALAPPDATA\Programs\BulutBot"
 InstallDirRegKey HKCU "Software\BulutBot" "Install_Dir"
 RequestExecutionLevel user
@@ -33,6 +42,7 @@ Section "BulutBot (Gerekli)"
   File /r "release\win-unpacked\*.*"
   
   WriteUninstaller "$INSTDIR\Uninstall.exe"
+  WriteRegStr HKCU "Software\BulutBot" "Install_Dir" "$INSTDIR"
   
   ; Masaüstü ve Başlat Menüsü Kısayolları
   CreateDirectory "$SMPROGRAMS\BulutBot"
@@ -45,8 +55,19 @@ Section "BulutBot (Gerekli)"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BulutBot" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BulutBot" "DisplayIcon" '"$INSTDIR\BulutBot.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BulutBot" "Publisher" "BulutBot"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BulutBot" "DisplayVersion" "1.0.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BulutBot" "DisplayVersion" "${VERSION}"
 SectionEnd
+
+; electron-updater güncellemeyi sessiz kurar ("/S --updated --force-run").
+; Sessiz kurulumda bitiş sayfası çalışmadığı için uygulamayı burada yeniden başlatırız.
+Function .onInstSuccess
+  ${If} ${Silent}
+    ${GetOptions} $CMDLINE "--force-run" $0
+    ${IfNot} ${Errors}
+      Exec '"$INSTDIR\BulutBot.exe"'
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
 
 Section "Uninstall"
   Delete "$DESKTOP\BulutBot.lnk"

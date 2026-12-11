@@ -21,6 +21,7 @@ export interface LoadMainOptions {
 export function loadMainProcess(options: LoadMainOptions = {}) {
   const handlers = new Map<string, IpcHandler>();
   const appEvents = new Map<string, Function>();
+  const syncHandlers = new Map<string, IpcHandler>();
   const createdWindows: any[] = [];
 
   class FakeBrowserWindow {
@@ -49,7 +50,10 @@ export function loadMainProcess(options: LoadMainOptions = {}) {
       quit() {}
     },
     BrowserWindow: FakeBrowserWindow,
-    ipcMain: { handle: (channel: string, fn: IpcHandler) => handlers.set(channel, fn) },
+    ipcMain: {
+      handle: (channel: string, fn: IpcHandler) => handlers.set(channel, fn),
+      on: (channel: string, fn: IpcHandler) => syncHandlers.set(channel, fn)
+    },
     shell: { openExternal() {} },
     Menu: { setApplicationMenu() {} },
     dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) }
@@ -88,5 +92,5 @@ export function loadMainProcess(options: LoadMainOptions = {}) {
     registered.unhandled.forEach((l) => process.removeListener('unhandledRejection', l as any));
   };
 
-  return { handlers, appEvents, createdWindows, registered, dispose, invoke: (channel: string, ...args: any[]) => handlers.get(channel)!({ sender: {} }, ...args) };
+  return { handlers, syncHandlers, appEvents, createdWindows, registered, dispose, invoke: (channel: string, ...args: any[]) => handlers.get(channel)!({ sender: {} }, ...args) };
 }

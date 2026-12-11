@@ -18,6 +18,7 @@ function loadPreload() {
         invoked.push({ channel, args });
         return Promise.resolve({ success: true });
       },
+      sendSync: (channel: string) => (channel === 'get-app-version' ? '9.9.9' : undefined),
       on: (channel: string, fn: Function) => listeners.set(channel, fn),
       removeListener: (channel: string) => listeners.delete(channel)
     }
@@ -44,6 +45,15 @@ describe('Feature 4 (Tier 1): real preload.cjs bridge', () => {
   it('TC-F04-01: exposes a single bulutbotAPI object (no legacy farebotAPI alias)', () => {
     const { exposed } = loadPreload();
     expect(Object.keys(exposed)).toEqual(['bulutbotAPI']);
+  });
+
+  it('TC-F04-01b: the exposed version comes from the main process, not a hard-coded string', () => {
+    const { exposed } = loadPreload();
+    expect(exposed.bulutbotAPI.version).toBe('9.9.9');
+    expect(main.syncHandlers.get('get-app-version')).toBeTypeOf('function');
+    const event: any = {};
+    main.syncHandlers.get('get-app-version')!(event);
+    expect(event.returnValue).toBe('1.0.0'); // sahte app.getVersion()
   });
 
   it('TC-F04-02: every bridge method forwards to its own IPC channel with its arguments', async () => {

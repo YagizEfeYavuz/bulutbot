@@ -7,6 +7,7 @@ import { BotModal } from './components/BotModal';
 import { CharacterCreator } from './components/CharacterCreator';
 import { MailboxView } from './components/MailboxView';
 import { SettingsModal } from './components/SettingsModal';
+import { UpdateBanner } from './components/UpdateBanner';
 import { OnboardingModal } from './components/OnboardingModal';
 import { TaskModal } from './components/TaskModal';
 import { AvatarRenderer } from './components/AvatarRenderer';
@@ -278,6 +279,8 @@ const AppContent: React.FC = () => {
       />
 
       {/* API AYARLARI, COMPOSIO & MCP MODALI */}
+      <UpdateBanner />
+
       <SettingsModal
         isOpen={isSettingsModalOpen}
         userName={userName}

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360" width="900" height="360" role="img" aria-label="Animated: a command proposed by a bot passes the security guard and your approval before it runs locally; a destructive command is blocked">
+<title>Animated: a command proposed by a bot passes the security guard and your approval before it runs locally; a destructive command is blocked</title>
+<style>
+  text{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:#e6e8f5}
+  .m{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+  .e{animation-duration:14s;animation-iteration-count:infinite;animation-timing-function:linear;opacity:0}
+  .pulse{animation:pulse 2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes a1{0%,0.80%{opacity:0}2.00%,16.00%{opacity:1}17.20%,100%{opacity:0}}
+  @keyframes a2{0%,7.99%{opacity:0;transform:translate(0,0)}8.00%{opacity:1;transform:translate(0,0)}16.00%{opacity:1;transform:translate(80px,0px)}17.00%,100%{opacity:0;transform:translate(80px,0px)}}
+  @keyframes a3{0%,21.99%{opacity:0;transform:translate(0,0)}22.00%{opacity:1;transform:translate(0,0)}30.00%{opacity:1;transform:translate(80px,0px)}31.00%,100%{opacity:0;transform:translate(80px,0px)}}
+  @keyframes a4{0%,35.99%{opacity:0;transform:translate(0,0)}36.00%{opacity:1;transform:translate(0,0)}44.00%{opacity:1;transform:translate(80px,0px)}45.00%,100%{opacity:0;transform:translate(80px,0px)}}
+  @keyframes a5{0%,15.80%{opacity:0}17.00%,46.00%{opacity:1}47.20%,100%{opacity:0}}
+  @keyframes a6{0%,29.80%{opacity:0}31.00%,46.00%{opacity:1}47.20%,100%{opacity:0}}
+  @keyframes a7{0%,42.80%{opacity:0}44.00%,50.00%{opacity:1}51.20%,100%{opacity:0}}
+  @keyframes a8{0%,52.80%{opacity:0}54.00%,70.00%{opacity:1}71.20%,100%{opacity:0}}
+  @keyframes a9{0%,57.99%{opacity:0;transform:translate(0,0)}58.00%{opacity:1;transform:translate(0,0)}66.00%{opacity:1;transform:translate(80px,0px)}67.00%,100%{opacity:0;transform:translate(80px,0px)}}
+  @keyframes a10{0%,66.80%{opacity:0}68.00%,95.00%{opacity:1}96.20%,100%{opacity:0}}
+  @keyframes a11{0%,66.80%{opacity:0}68.00%,95.00%{opacity:1}96.20%,100%{opacity:0}}
+  @keyframes a12{0%,70.80%{opacity:0}72.00%,95.00%{opacity:1}96.20%,100%{opacity:0}}
+</style>
+<rect width="900" height="360" rx="18" fill="#0f1020"/>
+<text x="450" y="36" font-size="20" font-weight="700" text-anchor="middle" style="fill:#e6e8f5">Every command goes through two gates</text>
+<rect x="30" y="130" width="150" height="90" rx="12" fill="#181a2c" stroke="#2c3050" stroke-width="1.5" />
+<text x="105" y="180" font-size="14" font-weight="700" text-anchor="middle" style="fill:#e6e8f5">Bot proposes</text>
+<rect x="260" y="130" width="150" height="90" rx="12" fill="#181a2c" stroke="#4f8cff" stroke-width="1.5" />
+<text x="335" y="180" font-size="14" font-weight="700" text-anchor="middle" style="fill:#e6e8f5">Security guard</text>
+<rect x="490" y="130" width="150" height="90" rx="12" fill="#181a2c" stroke="#2c3050" stroke-width="1.5" />
+<text x="565" y="180" font-size="14" font-weight="700" text-anchor="middle" style="fill:#e6e8f5">Your approval</text>
+<rect x="720" y="130" width="150" height="90" rx="12" fill="#181a2c" stroke="#2c3050" stroke-width="1.5" />
+<text x="795" y="180" font-size="14" font-weight="700" text-anchor="middle" style="fill:#e6e8f5">Runs locally</text>
+<line x1="180" y1="175" x2="260" y2="175" stroke="#2c3050" stroke-width="2"/>
+<line x1="410" y1="175" x2="490" y2="175" stroke="#2c3050" stroke-width="2"/>
+<line x1="640" y1="175" x2="720" y2="175" stroke="#2c3050" stroke-width="2"/>
+<text class="m" x="335" y="255" font-size="11" font-weight="400" text-anchor="middle" style="fill:#8b90b0">commandGuard.cjs (main process)</text>
+<text x="565" y="255" font-size="11" font-weight="400" text-anchor="middle" style="fill:#8b90b0">permission mode · or full access</text>
+<g class="e" style="animation-name:a1;"><rect x="34" y="265" width="142" height="34" rx="9" fill="#12281f" stroke="#34d399" stroke-width="1.5" /><text class="m" x="105" y="287" font-size="13" font-weight="400" text-anchor="middle" style="fill:#34d399">ls -la</text></g>
+<g class="e" style="animation-name:a2;"><circle cx="180" cy="175" r="7" fill="#34d399"/><circle cx="180" cy="175" r="13" fill="#34d399" opacity=".18"/></g>
+<g class="e" style="animation-name:a3;"><circle cx="410" cy="175" r="7" fill="#34d399"/><circle cx="410" cy="175" r="13" fill="#34d399" opacity=".18"/></g>
+<g class="e" style="animation-name:a4;"><circle cx="640" cy="175" r="7" fill="#34d399"/><circle cx="640" cy="175" r="13" fill="#34d399" opacity=".18"/></g>
+<g class="e" style="animation-name:a5;"><text x="335" y="205" font-size="13" font-weight="700" text-anchor="middle" style="fill:#34d399">✓ allowed</text></g>
+<g class="e" style="animation-name:a6;"><text x="565" y="205" font-size="13" font-weight="700" text-anchor="middle" style="fill:#34d399">✓ you clicked Approve</text></g>
+<g class="e" style="animation-name:a7;"><rect x="720" y="265" width="150" height="34" rx="9" fill="#12281f" stroke="#34d399" stroke-width="1.5" /><text x="795" y="287" font-size="12" font-weight="400" text-anchor="middle" style="fill:#34d399">exit 0 · output shown</text></g>
+<g class="e" style="animation-name:a8;"><rect x="20" y="265" width="170" height="34" rx="9" fill="#2a1416" stroke="#f87171" stroke-width="1.5" /><text class="m" x="105" y="287" font-size="13" font-weight="400" text-anchor="middle" style="fill:#f87171">rm -rf /home/you</text></g>
+<g class="e" style="animation-name:a9;"><circle cx="180" cy="175" r="7" fill="#f87171"/><circle cx="180" cy="175" r="13" fill="#f87171" opacity=".18"/></g>
+<g class="e" style="animation-name:a10;"><rect x="260" y="130" width="150" height="90" rx="12" fill="#f87171" fill-opacity=".18" stroke="#f87171" stroke-width="3"/></g>
+<g class="e" style="animation-name:a11;"><text x="335" y="205" font-size="14" font-weight="800" text-anchor="middle" style="fill:#f87171">✕ BLOCKED</text></g>
+<g class="e" style="animation-name:a12;"><text x="450" y="325" font-size="13" font-weight="400" text-anchor="middle" style="fill:#f87171">Destructive commands never reach your shell, even in full-access mode.</text></g>
+</svg>

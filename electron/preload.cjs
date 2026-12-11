@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const api = {
   platform: process.platform,
-  version: '1.0.0',
+  version: ipcRenderer.sendSync('get-app-version'),
   execCommand: (command, cwd) => ipcRenderer.invoke('exec-command', command, cwd),
   mcpCall: (server, method, params) => ipcRenderer.invoke('mcp-call', server, method, params),
   getSystemInfo: () => ipcRenderer.invoke('get-system-info'),

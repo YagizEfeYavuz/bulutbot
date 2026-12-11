@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 450" width="900" height="450" role="img" aria-label="Animated: one chat message travelling from you, through BulutBot, to the Gemini API and back, with a tool call approved on the way">
+<title>Animated: one chat message travelling from you, through BulutBot, to the Gemini API and back, with a tool call approved on the way</title>
+<style>
+  text{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:#e6e8f5}
+  .m{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+  .e{animation-duration:14s;animation-iteration-count:infinite;animation-timing-function:linear;opacity:0}
+  .pulse{animation:pulse 2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes a1{0%,0.80%{opacity:0}2.00%,95.00%{opacity:1}96.20%,100%{opacity:0}}
+  @keyframes a2{0%,24.80%{opacity:0}26.00%,34.00%{opacity:1}35.20%,100%{opacity:0}}
+  @keyframes a3{0%,30.80%{opacity:0}32.00%,40.00%{opacity:1}41.20%,100%{opacity:0}}
+  @keyframes a4{0%,36.80%{opacity:0}38.00%,46.00%{opacity:1}47.20%,100%{opacity:0}}
+  @keyframes a5{0%,48.80%{opacity:0}50.00%,76.00%{opacity:1}77.20%,100%{opacity:0}}
+  @keyframes a6{0%,9.99%{opacity:0;transform:translate(0,0)}10.00%{opacity:1;transform:translate(0,0)}24.00%{opacity:1;transform:translate(120px,0px)}25.00%,100%{opacity:0;transform:translate(120px,0px)}}
+  @keyframes a7{0%,47.99%{opacity:0;transform:translate(0,0)}48.00%{opacity:1;transform:translate(0,0)}58.00%{opacity:1;transform:translate(140px,0px)}59.00%,100%{opacity:0;transform:translate(140px,0px)}}
+  @keyframes a8{0%,59.99%{opacity:0;transform:translate(0,0)}60.00%{opacity:1;transform:translate(0,0)}68.00%{opacity:1;transform:translate(-140px,0px)}69.00%,100%{opacity:0;transform:translate(-140px,0px)}}
+  @keyframes a9{0%,65.99%{opacity:0;transform:translate(0,0)}66.00%{opacity:1;transform:translate(0,0)}74.00%{opacity:1;transform:translate(-140px,0px)}75.00%,100%{opacity:0;transform:translate(-140px,0px)}}
+  @keyframes a10{0%,71.99%{opacity:0;transform:translate(0,0)}72.00%{opacity:1;transform:translate(0,0)}80.00%{opacity:1;transform:translate(-140px,0px)}81.00%,100%{opacity:0;transform:translate(-140px,0px)}}
+  @keyframes a11{0%,60.80%{opacity:0}62.00%,96.00%{opacity:1}97.20%,100%{opacity:0}}
+  @keyframes a12{0%,68.80%{opacity:0}70.00%,96.00%{opacity:1}97.20%,100%{opacity:0}}
+  @keyframes a13{0%,61.50%{opacity:0}62.00%,78.00%{opacity:1}78.50%,100%{opacity:0}}
+  @keyframes a14{0%,76.80%{opacity:0}78.00%,98.00%{opacity:1}99.20%,100%{opacity:0}}
+  @keyframes a15{0%,78.80%{opacity:0}80.00%,88.00%{opacity:1}89.20%,100%{opacity:0}}
+  @keyframes a16{0%,87.80%{opacity:0}89.00%,98.00%{opacity:1}99.20%,100%{opacity:0}}
+</style>
+<rect width="900" height="450" rx="18" fill="#0f1020"/>
+<text x="450" y="38" font-size="20" font-weight="700" text-anchor="middle" style="fill:#e6e8f5">One message, end to end</text>
+<text x="450" y="62" font-size="13" font-weight="400" text-anchor="middle" style="fill:#8b90b0">what happens when you talk to a Gemini-powered bot</text>
+<rect x="30" y="150" width="150" height="100" rx="12" fill="#181a2c" stroke="#2c3050" stroke-width="1.5" />
+<text x="105" y="185" font-size="17" font-weight="700" text-anchor="middle" style="fill:#e6e8f5">You</text>
+<g class="e" style="animation-name:a1;"><text class="m" x="105" y="215" font-size="13" font-weight="400" text-anchor="middle" style="fill:#fbbf24">“list my files”</text></g>
+<rect x="300" y="100" width="260" height="200" rx="12" fill="#181a2c" stroke="#4f8cff" stroke-width="1.5" />
+<text x="430" y="128" font-size="17" font-weight="700" text-anchor="middle" style="fill:#e6e8f5">BulutBot</text>
+<rect x="325" y="152" width="210" height="34" rx="9" fill="#1f2240" stroke="#2c3050" stroke-width="1.5" />
+<text x="430" y="174" font-size="13" font-weight="400" text-anchor="middle" style="fill:#8b90b0">system prompt</text>
+<g class="e" style="animation-name:a2;"><rect x="325" y="152" width="210" height="34" rx="9" fill="#4f8cff" stroke="#4f8cff" stroke-width="1.5" fill-opacity=".28"/><text x="430" y="174" font-size="13" font-weight="600" text-anchor="middle" style="fill:#e6e8f5">system prompt</text></g>
+<rect x="325" y="196" width="210" height="34" rx="9" fill="#1f2240" stroke="#2c3050" stroke-width="1.5" />
+<text x="430" y="218" font-size="13" font-weight="400" text-anchor="middle" style="fill:#8b90b0">memory</text>
+<g class="e" style="animation-name:a3;"><rect x="325" y="196" width="210" height="34" rx="9" fill="#4f8cff" stroke="#4f8cff" stroke-width="1.5" fill-opacity=".28"/><text x="430" y="218" font-size="13" font-weight="600" text-anchor="middle" style="fill:#e6e8f5">memory</text></g>
+<rect x="325" y="240" width="210" height="34" rx="9" fill="#1f2240" stroke="#2c3050" stroke-width="1.5" />
+<text x="430" y="262" font-size="13" font-weight="400" text-anchor="middle" style="fill:#8b90b0">knowledge base</text>
+<g class="e" style="animation-name:a4;"><rect x="325" y="240" width="210" height="34" rx="9" fill="#4f8cff" stroke="#4f8cff" stroke-width="1.5" fill-opacity=".28"/><text x="430" y="262" font-size="13" font-weight="600" text-anchor="middle" style="fill:#e6e8f5">knowledge base</text></g>
+<rect x="700" y="150" width="170" height="100" rx="12" fill="#181a2c" stroke="#2c3050" stroke-width="1.5" />
+<text x="785" y="185" font-size="17" font-weight="700" text-anchor="middle" style="fill:#e6e8f5">Gemini API</text>
+<text class="m" x="785" y="212" font-size="10.5" font-weight="400" text-anchor="middle" style="fill:#8b90b0">streamGenerateContent</text>
+<g class="e" style="animation-name:a5;"><rect x="700" y="150" width="170" height="100" rx="12" fill="none" stroke="#4f8cff" stroke-width="2.5"/></g>
+<line x1="180" y1="200" x2="300" y2="200" stroke="#2c3050" stroke-width="2"/>
+<line x1="560" y1="185" x2="700" y2="185" stroke="#2c3050" stroke-width="2"/>
+<line x1="700" y1="225" x2="560" y2="225" stroke="#2c3050" stroke-width="2" stroke-dasharray="6 6"/>
+<text x="630" y="170" font-size="11" font-weight="400" text-anchor="middle" style="fill:#8b90b0">request</text>
+<text x="630" y="246" font-size="11" font-weight="400" text-anchor="middle" style="fill:#8b90b0">SSE chunks</text>
+<g class="e" style="animation-name:a6;"><circle cx="180" cy="200" r="7" fill="#fbbf24"/><circle cx="180" cy="200" r="13" fill="#fbbf24" opacity=".18"/></g>
+<g class="e" style="animation-name:a7;"><circle cx="560" cy="185" r="7" fill="#4f8cff"/><circle cx="560" cy="185" r="13" fill="#4f8cff" opacity=".18"/></g>
+<g class="e" style="animation-name:a8;"><circle cx="700" cy="225" r="5" fill="#34d399"/><circle cx="700" cy="225" r="11" fill="#34d399" opacity=".18"/></g>
+<g class="e" style="animation-name:a9;"><circle cx="700" cy="225" r="5" fill="#34d399"/><circle cx="700" cy="225" r="11" fill="#34d399" opacity=".18"/></g>
+<g class="e" style="animation-name:a10;"><circle cx="700" cy="225" r="5" fill="#34d399"/><circle cx="700" cy="225" r="11" fill="#34d399" opacity=".18"/></g>
+<rect x="300" y="325" width="420" height="86" rx="12" fill="#181a2c" stroke="#2c3050" stroke-width="1.5" />
+<text x="316" y="347" font-size="12" font-weight="700" text-anchor="start" style="fill:#4f8cff">BulutBot ›</text>
+<g class="e" style="animation-name:a11;"><text x="316" y="369" font-size="13" font-weight="400" text-anchor="start" style="fill:#e6e8f5">Here are your files, streamed token by token:</text></g>
+<g class="e" style="animation-name:a12;"><text class="m" x="316" y="389" font-size="13" font-weight="400" text-anchor="start" style="fill:#34d399">notes.md   report.pdf   todo.txt</text></g>
+<g class="e" style="animation-name:a13;"><text x="316" y="405" font-size="13" font-weight="400" text-anchor="start" style="fill:#4f8cff">▍</text></g>
+<rect x="30" y="325" width="250" height="86" rx="12" fill="#181a2c" stroke="#4a3f1a" stroke-width="1.5" />
+<text x="46" y="347" font-size="12" font-weight="700" text-anchor="start" style="fill:#fbbf24">Tool call from the model</text>
+<g class="e" style="animation-name:a14;"><text class="m" x="46" y="369" font-size="13" font-weight="400" text-anchor="start" style="fill:#fbbf24">[TOOL:RUN] ls -la</text></g>
+<g class="e" style="animation-name:a15;"><text x="46" y="392" font-size="12" font-weight="400" text-anchor="start" style="fill:#8b90b0">waiting for your approval…</text></g>
+<g class="e" style="animation-name:a16;"><text x="46" y="392" font-size="12" font-weight="600" text-anchor="start" style="fill:#34d399">✓ approved · ran on your machine</text></g>
+</svg>

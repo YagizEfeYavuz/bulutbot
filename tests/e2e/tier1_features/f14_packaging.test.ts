@@ -52,6 +52,14 @@ describe('Feature 14 (Tier 1): packaging configuration', () => {
     expect(cfg.files).toContain('electron/**/*');
   });
 
+  it('TC-F14-05b: installer.nsi version matches package.json and handles silent updater installs', () => {
+    const nsi = fs.readFileSync(path.resolve(root, 'installer.nsi'), 'utf-8');
+    expect(nsi).toContain(`!define VERSION "${pkg.version}"`);
+    expect(nsi).toContain('OutFile "release\\BulutBot_Kurulum_${VERSION}.exe"');
+    // electron-updater sessiz kurar ve --force-run ile uygulamanın yeniden açılmasını bekler
+    expect(nsi).toMatch(/\$\{Silent\}[\s\S]*--force-run[\s\S]*Exec/);
+  });
+
   it('TC-F14-06: publish target matches the repository the README links to', () => {
     const readme = fs.readFileSync(path.resolve(root, 'README.md'), 'utf-8');
     const p = cfg.publish[0];

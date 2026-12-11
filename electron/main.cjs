@@ -93,6 +93,9 @@ ipcMain.handle('get-system-info', async () => {
 });
 
 // Sistem Yerel Dili (Locale) IPC Köprüsü
+ipcMain.on('get-app-version', (event) => {
+  event.returnValue = app.getVersion();
+});
 ipcMain.handle('get-locale', () => app.getLocale());
 ipcMain.handle('get-system-locale', () => app.getLocale());
 
@@ -364,7 +367,8 @@ ipcMain.handle('download-update', async () => {
 
 ipcMain.handle('install-update', () => {
   if (autoUpdater && app.isPackaged) {
-    autoUpdater.quitAndInstall();
+    // Sessiz kurulum + kurulumdan sonra uygulamayı yeniden aç
+    autoUpdater.quitAndInstall(true, true);
     return { success: true };
   }
   return { success: false };
@@ -406,7 +410,22 @@ function createWindow() {
   });
 }
 
-app.whenReady().then(createWindow);
+// Paketlenmiş uygulamada açılıştan kısa süre sonra sessizce yeni sürüm denetler;
+// bulursa 'update-status' olayı renderer'a gider ve kullanıcı bir bildirim görür (indirme onayla başlar).
+const STARTUP_UPDATE_CHECK_DELAY_MS = 8000;
+function scheduleStartupUpdateCheck() {
+  if (!autoUpdater || !app.isPackaged) return;
+  setTimeout(() => {
+    autoUpdater.checkForUpdates().catch((err) => {
+      console.warn('Başlangıç güncelleme denetimi başarısız:', err && err.message ? err.message : err);
+    });
+  }, STARTUP_UPDATE_CHECK_DELAY_MS);
+}
+
+app.whenReady().then(() => {
+  createWindow();
+  scheduleStartupUpdateCheck();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

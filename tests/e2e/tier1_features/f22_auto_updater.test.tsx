@@ -55,6 +55,7 @@ describe('Feature 22 (Tier 1): Electron Auto-Updater Integration', () => {
       expect(await packaged.invoke('download-update')).toEqual({ success: true });
       expect(await packaged.invoke('install-update')).toEqual({ success: true });
       expect(updater.quitAndInstall).toHaveBeenCalledTimes(1);
+      expect(updater.quitAndInstall).toHaveBeenCalledWith(true, true); // sessiz kur + yeniden aç
 
       handlers['download-progress']({ percent: 41.6 });
       handlers['update-downloaded']({ version: '1.2.0' });
@@ -63,6 +64,34 @@ describe('Feature 22 (Tier 1): Electron Auto-Updater Integration', () => {
       expect(sent).toContainEqual({ status: 'downloaded', version: '1.2.0' });
     } finally {
       packaged.dispose();
+    }
+  });
+
+  it('TC-F22-02b: packaged app checks for updates by itself shortly after start; dev builds never do', async () => {
+    vi.useFakeTimers();
+    try {
+      const mk = () => ({
+        on: () => {},
+        checkForUpdates: vi.fn().mockResolvedValue({ updateInfo: { version: '9.9.9' } }),
+        downloadUpdate: vi.fn(),
+        quitAndInstall: vi.fn()
+      });
+
+      const devUpdater = mk();
+      const dev = loadMainProcess({ updater: devUpdater, packaged: false, ready: true });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(devUpdater.checkForUpdates).not.toHaveBeenCalled();
+      dev.dispose();
+
+      const prodUpdater = mk();
+      const prod = loadMainProcess({ updater: prodUpdater, packaged: true, ready: true });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(prodUpdater.checkForUpdates).not.toHaveBeenCalled(); // pencere açılırken beklenir
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(prodUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
+      prod.dispose();
+    } finally {
+      vi.useRealTimers();
     }
   });
 
