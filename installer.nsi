@@ -7,7 +7,7 @@ Unicode true
 ; Sürüm package.json ile aynı olmalı (tests/e2e/tier1_features/f14_packaging.test.ts doğrular).
 ; Farklı bir sürüm için: makensis -DVERSION=x.y.z installer.nsi
 !ifndef VERSION
-  !define VERSION "1.1.0"
+  !define VERSION "1.1.1"
 !endif
 
 Name "BulutBot"

@@ -5,7 +5,7 @@
   "author": "Yağız Efe",
   "homepage": "https://bulutbot.local",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
   "license": "MIT",
   "type": "module",
   "main": "electron/main.cjs",

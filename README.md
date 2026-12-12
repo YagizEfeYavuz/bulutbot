@@ -35,7 +35,7 @@
 
 ## Downloads
 
-Grab the latest build from the [Releases](https://github.com/YagizEfe-dev/bulutbot/releases/latest) page:
+Grab the latest build from the [Releases](https://github.com/YagizEfeYavuz/bulutbot/releases/latest) page:
 
 - **Windows (x64):** `BulutBot_Kurulum_<version>.exe`
 - **Linux (x64):** `bulutbot_<version>_amd64.deb` or `BulutBot-<version>.AppImage`

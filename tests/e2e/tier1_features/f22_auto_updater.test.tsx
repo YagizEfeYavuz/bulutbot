@@ -18,7 +18,7 @@ describe('Feature 22 (Tier 1): Electron Auto-Updater Integration', () => {
     expect(Array.isArray(cfg.publish)).toBe(true);
     expect(cfg.publish[0]).toMatchObject({
       provider: 'github',
-      owner: 'YagizEfe-dev',
+      owner: 'YagizEfeYavuz',
       repo: 'bulutbot'
     });
   });

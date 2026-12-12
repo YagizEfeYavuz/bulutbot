@@ -16,6 +16,10 @@ npx electron-builder --linux
 echo "==> Windows uygulama klasörü (win-unpacked)"
 npx electron-builder --win --dir
 
+# `--win --dir` app-update.yml üretmez; bu dosya olmadan electron-updater Windows'ta güncelleme arayamaz.
+# Linux derlemesindeki dosya aynı `publish` ayarından üretilir.
+cp release/linux-unpacked/resources/app-update.yml release/win-unpacked/resources/app-update.yml
+
 echo "==> Windows kurulum dosyası (installer.nsi, wine altında makensis)"
 NSISDIR="$NSISDIR" wine "$NSISDIR/makensis.exe" -DVERSION="$VERSION" installer.nsi
 

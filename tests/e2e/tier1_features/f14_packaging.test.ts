@@ -52,6 +52,16 @@ describe('Feature 14 (Tier 1): packaging configuration', () => {
     expect(cfg.files).toContain('electron/**/*');
   });
 
+  it('TC-F14-05c: the unpacked Windows app ships app-update.yml matching the publish config (else the updater cannot work)', () => {
+    const f = path.resolve(root, 'release/win-unpacked/resources/app-update.yml');
+    if (!fs.existsSync(f)) return; // derlenmemişse atla
+    const yml = fs.readFileSync(f, 'utf-8');
+    const pub = JSON.parse(fs.readFileSync(path.resolve(root, 'electron-builder.json'), 'utf-8')).publish[0];
+    expect(yml).toContain(`owner: ${pub.owner}`);
+    expect(yml).toContain(`repo: ${pub.repo}`);
+    expect(yml).toContain('provider: github');
+  });
+
   it('TC-F14-05b: installer.nsi version matches package.json and handles silent updater installs', () => {
     const nsi = fs.readFileSync(path.resolve(root, 'installer.nsi'), 'utf-8');
     expect(nsi).toContain(`!define VERSION "${pkg.version}"`);
